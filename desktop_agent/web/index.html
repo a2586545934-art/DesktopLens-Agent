@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DesktopLens Agent — 桌面识别与整理工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="theme-graphite">
+  <div class="app-shell">
+    <!-- 顶部主控栏 -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+            <path d="M8 20h8"></path>
+            <path d="M12 16v4"></path>
+            <circle cx="12" cy="10" r="2.2"></circle>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>DesktopLens Agent</h1>
+            <span class="safety-badge">
+              <span class="status-dot dot-safe" aria-hidden="true"></span>
+              零删除 · 守恒校验 · 可随时还原
+            </span>
+          </div>
+          <div class="workflow-steps" id="workflowSteps">
+            <span class="wf-step active" data-step="1">1 扫描识别</span>
+            <span class="wf-sep" aria-hidden="true">/</span>
+            <span class="wf-step" data-step="2">2 方案预览</span>
+            <span class="wf-sep" aria-hidden="true">/</span>
+            <span class="wf-step" data-step="3">3 执行与还原</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-group">
+        <div class="control-item">
+          <label for="scanModeSelect">扫描目标</label>
+          <select id="scanModeSelect">
+            <option value="windows_desktop">本机真实桌面 (用户 + 公共桌面)</option>
+            <option value="demo">内置模拟桌面 (demo_desktop)</option>
+            <option value="custom_dir">自定义目录路径</option>
+          </select>
+        </div>
+
+        <div class="control-item hidden" id="customPathGroup">
+          <input id="customPathInput" type="text" placeholder="例如 D:\TestDesktop" />
+        </div>
+
+        <div class="action-cluster">
+          <button class="btn btn-primary" id="btnScan" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            开始识别
+          </button>
+          <button class="btn btn-secondary" id="btnBuildPlan" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            生成方案
+          </button>
+          <button class="btn btn-ghost" id="btnExportHtml" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            导出 HTML
+          </button>
+          <button class="btn btn-ghost" id="btnConfig" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span id="engineStatusPill">模型配置</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 视图标签与工具栏 -->
+    <section class="subbar">
+      <div class="view-tabs" role="tablist">
+        <button class="tab-btn active" data-view="desktop" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+            <path d="M8 20h8M12 16v4"></path>
+          </svg>
+          桌面视图
+        </button>
+        <button class="tab-btn" data-view="plan" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          整理方案 <span class="tab-badge hidden" id="planTabBadge">0</span>
+        </button>
+        <button class="tab-btn" data-view="zones" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          分区归类
+        </button>
+        <button class="tab-btn" data-view="history" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          事务与清单 <span class="tab-badge hidden" id="txTabBadge">0</span>
+        </button>
+      </div>
+
+      <div class="summary-strip">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input id="searchInput" type="search" placeholder="筛选名称、类型或分区..." />
+        </div>
+        <label class="toggle-chip" title="在桌面图标下方显示类型标牌">
+          <input id="chkShowBadges" type="checkbox" checked />
+          <span>显示标牌</span>
+        </label>
+        <div class="stat-pill" id="statEngine">引擎: -</div>
+        <div class="stat-pill" id="statCount">项目: 0</div>
+        <button class="btn-mini" id="btnToggleTheme" type="button" title="切换画布与界面外观">外观</button>
+      </div>
+    </section>
+
+    <!-- 进度条与状态横幅 -->
+    <div class="banner hidden" id="progressBanner">
+      <div class="progress-text" id="progressText">正在准备扫描...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="notice-banner hidden" id="fallbackBanner"></div>
+
+    <!-- 主工作区：左侧焦点画布 + 右侧极简结果检查器 -->
+    <main class="workspace">
+      <div class="canvas-area">
+        <!-- 视图 1：真实视角模拟桌面 -->
+        <section id="viewDesktop" class="view-panel active">
+          <div class="desktop-stage" id="desktopStage">
+            <div class="folder-nav hidden" id="folderNav">
+              <button class="btn-nav" id="btnFolderBack" type="button">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5"></path>
+                  <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                返回上级
+              </button>
+              <div class="breadcrumbs" id="folderBreadcrumbs"></div>
+              <span class="folder-nav-hint" id="folderNavHint"></span>
+            </div>
+
+            <div class="desktop-empty" id="desktopEmpty">
+              <div class="empty-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+                  <path d="M8 20h8M12 16v4"></path>
+                </svg>
+              </div>
+              <h2>尚未加载桌面扫描数据</h2>
+              <p>点击右上角「开始识别」只读扫描桌面及内部文件夹，随后可通过「生成方案」安全预览整理去向。</p>
+            </div>
+
+            <div class="desktop-grid windows-desktop-grid" id="desktopGrid"></div>
+          </div>
+        </section>
+
+        <!-- 视图 2：安全整理方案 -->
+        <section id="viewPlan" class="view-panel">
+          <div class="plan-shell">
+            <div class="plan-toolbar">
+              <div class="plan-root-group">
+                <label for="planArchiveRoot">分区存放根目录</label>
+                <input id="planArchiveRoot" type="text" placeholder="默认为当前桌面路径（各分类建立大文件夹并生成说明文档）" />
+                <button class="btn btn-secondary" id="btnRefreshPlan" type="button">刷新方案</button>
+              </div>
+              <div class="plan-exec-group">
+                <button class="btn btn-success" id="btnExecutePlan" type="button" disabled>安全执行整理</button>
+              </div>
+            </div>
+
+            <div class="conservation-banner hidden" id="conservationBanner">
+              <div class="conservation-info" id="conservationInfo"></div>
+              <button class="btn btn-warning" id="btnQuickRollback" type="button">一键还原此事务</button>
+            </div>
+
+            <div class="kpi-strip" id="planKpiStrip">
+              <div class="kpi-card"><span class="kpi-label">归档移动</span><strong id="kpiMoves">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">混合目录拆分</span><strong id="kpiSplits">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">待确认暂存</span><strong id="kpiQuarantines">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">原位保留</span><strong id="kpiKeeps">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">重名避让</span><strong id="kpiConflicts">0</strong></div>
+              <div class="kpi-card kpi-safe"><span class="kpi-label">永久删除</span><strong>0</strong></div>
+            </div>
+
+            <div class="plan-empty" id="planEmpty">
+              <p>完成桌面扫描后，点击「生成方案」即可预览每项文件的操作、目标分类与零删除安全账目。</p>
+            </div>
+
+            <div class="table-scroll hidden" id="planTableWrap">
+              <table class="inventory-table plan-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px"><input id="chkSelectAllOps" type="checkbox" title="全选或取消全选" /></th>
+                    <th>项目名称</th>
+                    <th>风险级别</th>
+                    <th>整理动作</th>
+                    <th>目标分区</th>
+                    <th>目标路径（只移不删）</th>
+                  </tr>
+                </thead>
+                <tbody id="planTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 视图 3：整理后分区预览 -->
+        <section id="viewZones" class="view-panel">
+          <div class="zones-toolbar">
+            <span>以下按目标分区汇总显示（点击执行前不会修改任何磁盘文件）</span>
+            <span class="zones-advice-inline" id="zonesAdviceInline"></span>
+          </div>
+          <div class="zones-grid" id="zonesGrid"></div>
+        </section>
+
+        <!-- 视图 4：事务日志与全量清单 -->
+        <section id="viewHistory" class="view-panel">
+          <div class="history-layout">
+            <div class="tx-card">
+              <div class="card-header">
+                <h3>事务日志与一键还原 (WAL Journal)</h3>
+                <button class="btn-mini" id="btnRefreshTx" type="button">刷新</button>
+              </div>
+              <div class="tx-list" id="txList">
+                <div class="muted">暂无整理执行记录。</div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="card-header">
+                <h3>当前目录清单</h3>
+                <span class="muted tabular" id="tableCountHint">共 0 项</span>
+              </div>
+              <div class="table-scroll">
+                <table class="inventory-table">
+                  <thead>
+                    <tr>
+                      <th>名称</th>
+                      <th>内容类型</th>
+                      <th>建议分区</th>
+                      <th>识别依据</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inventoryTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 右侧极简单结果卡片 -->
+      <aside class="inspector-drawer" id="inspectorDrawer">
+        <div class="drawer-empty" id="drawerEmpty">
+          <div class="drawer-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </div>
+          <h3>选择项目查看结果</h3>
+          <p>单击任意桌面图标查看识别类型与分类去向；双击文件夹可展开内部已预识别的文件。</p>
+        </div>
+
+        <div class="drawer-content hidden" id="drawerContent">
+          <div class="result-header">
+            <div class="result-icon" id="drawerIcon"></div>
+            <div class="result-title-wrap">
+              <h2 id="drawerTitle">-</h2>
+              <div class="result-subname" id="drawerSubname">-</div>
+            </div>
+          </div>
+
+          <div class="single-result-card">
+            <div class="result-field">
+              <span class="field-label">内容类型</span>
+              <div class="field-value-lg" id="dContentType">-</div>
+            </div>
+
+            <div class="result-field">
+              <span class="field-label">归类去向</span>
+              <div class="category-result-row">
+                <span class="cat-badge" id="dCategoryBadge">-</span>
+                <span class="zone-arrow">→</span>
+                <span class="zone-text" id="dZone">-</span>
+              </div>
+            </div>
+
+            <div class="result-field">
+              <span class="field-label">判断摘要</span>
+              <p class="result-conclusion" id="dConclusion">-</p>
+            </div>
+
+            <div class="result-field hidden" id="dPlanActionRow">
+              <span class="field-label">整理动作调整</span>
+              <select id="dPlanActionSelect"></select>
+            </div>
+          </div>
+
+          <div class="folder-action-box hidden" id="dFolderAction">
+            <button class="btn btn-primary btn-full" id="btnOpenFolder" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+              点开文件夹内容
+            </button>
+            <div class="folder-hint-sub">也可在桌面画布上双击文件夹直接进入</div>
+          </div>
+
+          <details class="raw-details" id="dRawDetails">
+            <summary>原始路径与提取摘要</summary>
+            <div class="raw-details-body">
+              <div class="raw-path" id="dPath">-</div>
+              <pre class="excerpt-box hidden" id="dExcerpt"></pre>
+            </div>
+          </details>
+
+          <div class="readonly-footer" id="drawerSafetyFooter">
+            <span class="status-dot dot-safe" aria-hidden="true"></span>
+            零删除保护 · 执行后支持随时还原
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- 底部任务栏 -->
+    <footer class="taskbar">
+      <div class="taskbar-left">
+        <div class="win-start-pill">分类筛选</div>
+        <div class="category-filters" id="categoryFilters">
+          <button class="cat-chip active" data-category="ALL">全部</button>
+        </div>
+      </div>
+      <div class="taskbar-right">
+        <span id="taskbarScanInfo">未扫描</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- 二次确认执行弹窗 -->
+  <div class="modal-backdrop hidden" id="confirmExecuteModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>确认执行桌面整理</h3>
+        <button class="icon-close" id="btnCloseConfirm" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="confirm-summary" id="confirmSummary"></div>
+      <div class="confirm-guarantees">
+        <div><span class="status-dot dot-safe"></span> <strong>就地分区</strong>：按分类创建大文件夹（如 <code>【工作文档】</code>、<code>【代码文件】</code>），并生成 <code>桌面整理说明.md</code></div>
+        <div><span class="status-dot dot-safe"></span> <strong>零永久删除</strong>：待清理项仅移入 <code>【待确认清理区】</code>，不删任何文件</div>
+        <div><span class="status-dot dot-safe"></span> <strong>账目守恒</strong>：移动前后校验文件数量与哈希，随时支持一键还原</div>
+      </div>
+      <div class="modal-actions">
+        <span></span>
+        <div class="modal-btns">
+          <button class="btn btn-ghost" id="btnCancelConfirm" type="button">返回检查</button>
+          <button class="btn btn-success" id="btnConfirmExecute" type="button">确认执行</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 大模型配置弹窗 -->
+  <div class="modal-backdrop hidden" id="configModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>大模型引擎配置</h3>
+        <button class="icon-close" id="btnCloseConfig" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="modal-desc">
+        密钥仅保存在本项目本地 <code>.env</code> 文件中；未配置 API Key 时自动使用本地规则解析。
+      </p>
+      <form id="configForm" class="config-form">
+        <div class="form-row">
+          <label for="cfgProvider">推理引擎模式</label>
+          <select id="cfgProvider">
+            <option value="auto">自动检测已配置的 API Key（大模型优先）</option>
+            <option value="qwen">通义千问 Qwen（阿里云百炼 DashScope）</option>
+            <option value="openai">OpenAI / OpenAI 兼容接口</option>
+            <option value="deepseek">DeepSeek API</option>
+            <option value="gemini">Google Gemini API</option>
+            <option value="local">纯本地解析模式（不调用外部 API）</option>
+          </select>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgQwenKey">通义千问 API Key (DASHSCOPE_API_KEY)</label>
+            <input id="cfgQwenKey" type="password" placeholder="sk-... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgQwenModel">千问模型</label>
+            <input id="cfgQwenModel" type="text" placeholder="qwen-plus" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cfgQwenBase">千问 Base URL</label>
+          <input id="cfgQwenBase" type="text" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgOpenaiKey">OpenAI API Key</label>
+            <input id="cfgOpenaiKey" type="password" placeholder="sk-... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgOpenaiModel">OpenAI 模型</label>
+            <input id="cfgOpenaiModel" type="text" placeholder="gpt-4o-mini" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cfgOpenaiBase">OpenAI Base URL（可选）</label>
+          <input id="cfgOpenaiBase" type="text" placeholder="https://api.openai.com/v1" />
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgDeepseekKey">DeepSeek API Key</label>
+            <input id="cfgDeepseekKey" type="password" placeholder="sk-... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgDeepseekModel">DeepSeek 模型</label>
+            <input id="cfgDeepseekModel" type="text" placeholder="deepseek-chat" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgGeminiKey">Gemini API Key</label>
+            <input id="cfgGeminiKey" type="password" placeholder="AIza... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgGeminiModel">Gemini 模型</label>
+            <input id="cfgGeminiModel" type="text" placeholder="gemini-2.5-flash" />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <span class="config-msg" id="configMsg"></span>
+          <div class="modal-btns">
+            <button class="btn btn-ghost" id="btnCancelConfig" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">保存配置</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- STANDALONE_DATA_PLACEHOLDER -->
+  <script src="/app.js"></script>
+</body>
+</html>

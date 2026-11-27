@@ -1,0 +1,2654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DesktopLens Agent — 桌面识别与整理工作台</title>
+  <style>
+/* DesktopLens Agent — Unslop Graphite/Ink/Daylight Design System */
+
+:root {
+  /* Graphite Dark Ramp (heydamir/unslop tokens.md) */
+  --bg-page: #0f0f10;
+  --surface-chrome: #141415;
+  --surface-card: #19191b;
+  --surface-raised: #232325;
+  --surface-canvas: #0b0c0e;
+
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+
+  --text-main: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  /* Single restrained product accent (Windows Cobalt Blue) */
+  --accent: #3b82f6;
+  --accent-solid: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-border: rgba(59, 130, 246, 0.36);
+
+  /* Disciplined semantic status tokens */
+  --safe: #10b981;
+  --safe-soft: rgba(16, 185, 129, 0.12);
+  --safe-border: rgba(16, 185, 129, 0.28);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(245, 158, 11, 0.28);
+  --danger: #ef4444;
+
+  --radius-outer: 12px;
+  --radius-card: 8px;
+  --radius-sm: 6px;
+}
+
+body.theme-ink {
+  /* Ink Night Ramp */
+  --bg-page: #07080d;
+  --surface-chrome: #0b0d14;
+  --surface-card: #11141c;
+  --surface-raised: #1a1e28;
+  --surface-canvas: #06080c;
+  --border-hairline: rgba(226, 232, 240, 0.08);
+  --border-strong: rgba(226, 232, 240, 0.15);
+}
+
+body.theme-daylight {
+  /* Crisp Stone Daylight Ramp */
+  --bg-page: #f5f5f4;
+  --surface-chrome: #ffffff;
+  --surface-card: #ffffff;
+  --surface-raised: #f4f4f5;
+  --surface-canvas: #1c2433;
+
+  --border-hairline: rgba(24, 24, 27, 0.09);
+  --border-strong: rgba(24, 24, 27, 0.16);
+
+  --text-main: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-border: rgba(37, 99, 235, 0.28);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-main);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden { display: none !important; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 8px 12px;
+  gap: 8px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-safe { background: var(--safe); }
+.dot-warn { background: var(--warn); }
+.dot-muted { background: var(--text-muted); }
+
+/* Topbar (Quiet Chrome) */
+.topbar {
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-outer);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-title-row h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.safety-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+}
+
+.workflow-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.wf-step {
+  padding: 1px 0;
+  transition: color 0.14s ease;
+}
+.wf-step.active { color: var(--text-main); font-weight: 500; }
+.wf-step.done { color: var(--safe); }
+.wf-sep { color: var(--border-strong); }
+
+.controls-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.control-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.action-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+select,
+input[type="text"],
+input[type="password"],
+input[type="search"] {
+  height: 30px;
+  background: var(--surface-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 9px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+select:focus,
+input:focus {
+  border-color: var(--accent);
+}
+
+.btn {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn-primary { background: var(--accent-solid); color: #ffffff; }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.btn-secondary {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.btn-success {
+  background: #059669;
+  color: #ffffff;
+}
+.btn-success:hover:not(:disabled) { background: #047857; }
+
+.btn-warning {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+.btn-warning:hover:not(:disabled) { background: rgba(245, 158, 11, 0.2); }
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border-hairline);
+  color: var(--text-secondary);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+.btn-full { width: 100%; height: 34px; justify-content: center; font-size: 12.5px; }
+
+.btn-mini {
+  height: 28px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.btn-mini:hover {
+  background: var(--surface-raised);
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+/* Subbar */
+.subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+}
+
+.tab-btn {
+  height: 26px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.tab-btn:hover { color: var(--text-main); }
+.tab-btn.active {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+.tab-badge {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.summary-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.search-box input {
+  width: 196px;
+  height: 28px;
+  padding-left: 28px;
+}
+
+.toggle-chip {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-chip input { margin: 0; accent-color: var(--accent); }
+
+.stat-pill {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+
+/* Progress & Fallback Banners */
+.banner {
+  background: var(--surface-card);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-card);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.progress-text { font-size: 12px; color: var(--text-main); min-width: 240px; }
+.progress-track { flex: 1; height: 4px; border-radius: 999px; background: var(--surface-raised); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); transition: width 0.2s ease; }
+
+.notice-banner {
+  border-radius: var(--radius-card);
+  padding: 7px 12px;
+  font-size: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--warn-border);
+  color: var(--text-secondary);
+}
+
+/* Main Workspace */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 312px;
+  gap: 8px;
+}
+
+.canvas-area { min-width: 0; min-height: 0; position: relative; }
+.view-panel { display: none; height: 100%; min-height: 0; }
+.view-panel.active { display: flex; flex-direction: column; }
+
+/* View 1: Rich Authentic Desktop Canvas */
+.desktop-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--surface-canvas);
+  background-image: radial-gradient(circle at 18% 20%, rgba(59, 130, 246, 0.14), transparent 55%),
+    linear-gradient(160deg, #101521 0%, #090b10 100%);
+  background-size: cover;
+  background-position: center;
+  padding: 12px 14px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.folder-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-card);
+  background: rgba(15, 15, 16, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  flex-shrink: 0;
+}
+
+.btn-nav {
+  height: 26px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
+  border-radius: var(--radius-sm);
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.btn-nav:hover { background: rgba(255, 255, 255, 0.14); }
+
+.breadcrumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; }
+.crumb-btn {
+  background: transparent;
+  border: none;
+  color: #e4e4e7;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.crumb-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.crumb-sep { color: #71717a; }
+.folder-nav-hint { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; color: #a1a1aa; }
+
+.desktop-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  max-width: 420px;
+  margin: 0 auto;
+  color: #e4e4e7;
+}
+.empty-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+  margin-bottom: 12px;
+  color: #a1a1aa;
+}
+.desktop-empty h2 { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
+.desktop-empty p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #a1a1aa; }
+
+.desktop-grid.windows-desktop-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows-per-col, 9), 106px);
+  grid-auto-columns: 94px;
+  gap: 4px 8px;
+  align-content: start;
+  justify-content: start;
+  min-width: max-content;
+}
+
+.desktop-grid.folder-explorer-grid {
+  display: grid;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px 8px;
+  align-content: start;
+}
+
+.desktop-icon-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 5px 4px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.14s ease;
+}
+
+.desktop-icon-tile:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); }
+.desktop-icon-tile.selected { background: rgba(59, 130, 246, 0.24); border-color: rgba(96, 165, 250, 0.72); }
+.desktop-icon-tile.dimmed { opacity: 0.2; }
+
+.tile-icon-wrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 4px; flex-shrink: 0; }
+.tile-icon-wrap img { width: 42px; height: 42px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+
+.tile-name {
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.25;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 6px rgba(0, 0, 0, 0.85);
+}
+
+.win-micro-badge {
+  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 90px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 15, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+  font-size: 9.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desktop-grid.hide-badges .win-micro-badge { display: none; }
+.win-micro-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+
+.plan-pill-corner {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  font-size: 9px;
+  font-weight: 500;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 15, 16, 0.86);
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.folder-open-hint {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 15, 16, 0.86);
+  color: #fde68a;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.desktop-icon-tile:hover .folder-open-hint { opacity: 1; }
+
+/* View 2: Plan & Safety Ledger */
+.plan-shell {
+  flex: 1;
+  min-height: 0;
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-outer);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plan-root-group { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.plan-root-group input { min-width: 260px; flex: 1; max-width: 400px; }
+
+.conservation-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-card);
+  background: var(--safe-soft);
+  border: 1px solid var(--safe-border);
+  font-size: 12px;
+  color: var(--text-main);
+}
+.conservation-banner.warn {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+}
+
+/* Segmented Hairline KPI Strip */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.kpi-card {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--border-hairline);
+}
+.kpi-card:last-child { border-right: none; }
+.kpi-label { font-size: 11px; color: var(--text-muted); }
+.kpi-card strong { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.kpi-safe strong { color: var(--safe); }
+
+.plan-empty { flex: 1; display: grid; place-items: center; color: var(--text-muted); text-align: center; font-size: 12.5px; }
+
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+.risk-safe { border-color: var(--safe-border); color: var(--safe); }
+.risk-review { border-color: var(--warn-border); color: var(--warn); }
+.risk-locked { color: var(--text-muted); }
+
+.dst-preview { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; word-break: break-all; color: var(--text-main); }
+.conflict-tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--warn-soft); border: 1px solid var(--warn-border); color: var(--warn); margin-left: 6px; }
+.split-children-details { margin-top: 4px; font-size: 11px; color: var(--text-secondary); }
+.split-children-details ul { margin: 4px 0 0; padding-left: 16px; }
+
+/* View 3: Organized Zones */
+.zones-toolbar {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.zones-advice-inline { color: var(--accent); }
+.zones-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 8px; align-content: start; }
+.zone-box {
+  border-radius: var(--radius-card);
+  padding: 10px 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zone-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--border-hairline); }
+.zone-title-wrap { display: flex; align-items: center; gap: 7px; }
+.zone-swatch { width: 7px; height: 7px; border-radius: 50%; }
+.zone-title { font-size: 12.5px; font-weight: 500; }
+.zone-count { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.zone-items { display: flex; flex-direction: column; gap: 3px; }
+.zone-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.zone-item-row:hover { background: var(--surface-raised); }
+.zone-item-row.selected { background: var(--accent-soft); border-color: var(--accent-border); }
+.zone-item-icon { width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center; }
+.zone-item-icon img { width: 22px; height: 22px; object-fit: contain; }
+.zone-item-meta { min-width: 0; flex: 1; }
+.zone-item-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zone-item-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* View 4: Transactions & Inventory */
+.history-layout { flex: 1; min-height: 0; display: grid; grid-template-rows: 204px 1fr; gap: 8px; }
+.tx-card, .table-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-outer);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.card-header h3 { margin: 0; font-size: 13px; font-weight: 500; }
+.muted { color: var(--text-muted); font-size: 11.5px; }
+
+.tx-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.tx-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  font-size: 12px;
+}
+.tx-meta { display: flex; flex-direction: column; gap: 2px; }
+.tx-title-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tx-sub { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.table-scroll { flex: 1; overflow: auto; }
+.inventory-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.inventory-table th, .inventory-table td {
+  padding: 8px 9px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: top;
+}
+.inventory-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-chrome);
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 11.5px;
+  z-index: 2;
+}
+.inventory-table tbody tr { cursor: pointer; transition: background-color 0.12s ease; }
+.inventory-table tbody tr:hover { background: var(--surface-raised); }
+.inventory-table tbody tr.selected { background: var(--accent-soft); }
+
+/* Right Panel: Clean Inspector Drawer */
+.inspector-drawer {
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-outer);
+  padding: 14px;
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.drawer-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text-muted);
+  gap: 8px;
+  padding: 12px;
+}
+.drawer-empty-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-hairline);
+  display: grid;
+  place-items: center;
+}
+.drawer-empty h3 { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--text-main); }
+.drawer-empty p { margin: 0; font-size: 12px; line-height: 1.5; }
+
+.drawer-content { display: flex; flex-direction: column; gap: 12px; height: 100%; }
+
+.result-header { display: flex; align-items: center; gap: 10px; }
+.result-icon { width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; }
+.result-icon img { width: 38px; height: 38px; object-fit: contain; }
+.result-title-wrap { min-width: 0; }
+.result-title-wrap h2 { margin: 0; font-size: 14px; font-weight: 600; word-break: break-word; letter-spacing: -0.01em; }
+.result-subname { font-size: 11px; color: var(--text-muted); word-break: break-all; margin-top: 2px; }
+
+.single-result-card {
+  border-radius: var(--radius-card);
+  padding: 12px;
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.result-field { display: flex; flex-direction: column; gap: 4px; }
+.field-label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+.field-value-lg { font-size: 14px; font-weight: 500; color: var(--text-main); }
+
+.category-result-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+.zone-arrow { color: var(--text-muted); font-size: 12px; }
+.zone-text { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.result-conclusion { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-secondary); }
+
+.folder-action-box { display: flex; flex-direction: column; gap: 5px; }
+.folder-hint-sub { text-align: center; font-size: 11px; color: var(--text-muted); }
+
+.raw-details { font-size: 11.5px; color: var(--text-secondary); border-top: 1px solid var(--border-hairline); padding-top: 10px; }
+.raw-details summary { cursor: pointer; user-select: none; color: var(--text-muted); }
+.raw-details-body { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.raw-path { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; word-break: break-all; color: var(--text-secondary); }
+.excerpt-box {
+  margin: 0;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  border: 1px solid var(--border-hairline);
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 150px;
+  overflow-y: auto;
+  color: var(--text-secondary);
+}
+
+.readonly-footer {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 6px;
+}
+
+/* Taskbar */
+.taskbar {
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-outer);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.taskbar-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.win-start-pill {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+.category-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.cat-chip {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.cat-chip:hover { background: var(--surface-raised); color: var(--text-main); }
+.cat-chip.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text-main); }
+.taskbar-right { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+
+/* Toast stack */
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 80;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  min-width: 240px;
+  max-width: 380px;
+  padding: 9px 12px;
+  border-radius: var(--radius-card);
+  font-size: 12px;
+  background: var(--surface-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+.toast.success { border-color: var(--safe-border); }
+.toast.error { border-color: rgba(239, 68, 68, 0.45); }
+
+/* Modals */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.62); display: grid; place-items: center; z-index: 60; padding: 16px; }
+.modal-card {
+  width: 100%;
+  max-width: 540px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-outer);
+  padding: 16px 18px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+}
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.modal-header h3 { margin: 0; font-size: 14.5px; font-weight: 600; }
+.icon-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.icon-close:hover { background: var(--surface-raised); color: var(--text-main); }
+.modal-desc { font-size: 12px; color: var(--text-secondary); margin-top: 0; }
+
+.confirm-summary {
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+
+.confirm-guarantees {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+.confirm-guarantees div { display: flex; align-items: baseline; gap: 7px; }
+
+.config-form { display: flex; flex-direction: column; gap: 8px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form-row { display: flex; flex-direction: column; gap: 4px; }
+.form-row label { font-size: 11.5px; color: var(--text-secondary); }
+.modal-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.config-msg { font-size: 12px; color: var(--safe); }
+.modal-btns { display: flex; gap: 8px; }
+
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: 1fr; }
+  .inspector-drawer { max-height: 280px; }
+  .kpi-strip { grid-template-columns: repeat(3, 1fr); }
+}
+
+</style>
+</head>
+<body class="theme-graphite">
+  <div class="app-shell">
+    <!-- 顶部主控栏 -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+            <path d="M8 20h8"></path>
+            <path d="M12 16v4"></path>
+            <circle cx="12" cy="10" r="2.2"></circle>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>DesktopLens Agent</h1>
+            <span class="safety-badge">
+              <span class="status-dot dot-safe" aria-hidden="true"></span>
+              零删除 · 守恒校验 · 可随时还原
+            </span>
+          </div>
+          <div class="workflow-steps" id="workflowSteps">
+            <span class="wf-step active" data-step="1">1 扫描识别</span>
+            <span class="wf-sep" aria-hidden="true">/</span>
+            <span class="wf-step" data-step="2">2 方案预览</span>
+            <span class="wf-sep" aria-hidden="true">/</span>
+            <span class="wf-step" data-step="3">3 执行与还原</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-group">
+        <div class="control-item">
+          <label for="scanModeSelect">扫描目标</label>
+          <select id="scanModeSelect">
+            <option value="windows_desktop">本机真实桌面 (用户 + 公共桌面)</option>
+            <option value="demo">内置模拟桌面 (demo_desktop)</option>
+            <option value="custom_dir">自定义目录路径</option>
+          </select>
+        </div>
+
+        <div class="control-item hidden" id="customPathGroup">
+          <input id="customPathInput" type="text" placeholder="例如 D:\TestDesktop" />
+        </div>
+
+        <div class="action-cluster">
+          <button class="btn btn-primary" id="btnScan" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            开始识别
+          </button>
+          <button class="btn btn-secondary" id="btnBuildPlan" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            生成方案
+          </button>
+          <button class="btn btn-ghost" id="btnExportHtml" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            导出 HTML
+          </button>
+          <button class="btn btn-ghost" id="btnConfig" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span id="engineStatusPill">模型配置</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 视图标签与工具栏 -->
+    <section class="subbar">
+      <div class="view-tabs" role="tablist">
+        <button class="tab-btn active" data-view="desktop" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+            <path d="M8 20h8M12 16v4"></path>
+          </svg>
+          桌面视图
+        </button>
+        <button class="tab-btn" data-view="plan" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          整理方案 <span class="tab-badge hidden" id="planTabBadge">0</span>
+        </button>
+        <button class="tab-btn" data-view="zones" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          分区归类
+        </button>
+        <button class="tab-btn" data-view="history" role="tab">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          事务与清单 <span class="tab-badge hidden" id="txTabBadge">0</span>
+        </button>
+      </div>
+
+      <div class="summary-strip">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input id="searchInput" type="search" placeholder="筛选名称、类型或分区..." />
+        </div>
+        <label class="toggle-chip" title="在桌面图标下方显示类型标牌">
+          <input id="chkShowBadges" type="checkbox" checked />
+          <span>显示标牌</span>
+        </label>
+        <div class="stat-pill" id="statEngine">引擎: -</div>
+        <div class="stat-pill" id="statCount">项目: 0</div>
+        <button class="btn-mini" id="btnToggleTheme" type="button" title="切换画布与界面外观">外观</button>
+      </div>
+    </section>
+
+    <!-- 进度条与状态横幅 -->
+    <div class="banner hidden" id="progressBanner">
+      <div class="progress-text" id="progressText">正在准备扫描...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="notice-banner hidden" id="fallbackBanner"></div>
+
+    <!-- 主工作区：左侧焦点画布 + 右侧极简结果检查器 -->
+    <main class="workspace">
+      <div class="canvas-area">
+        <!-- 视图 1：真实视角模拟桌面 -->
+        <section id="viewDesktop" class="view-panel active">
+          <div class="desktop-stage" id="desktopStage">
+            <div class="folder-nav hidden" id="folderNav">
+              <button class="btn-nav" id="btnFolderBack" type="button">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5"></path>
+                  <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                返回上级
+              </button>
+              <div class="breadcrumbs" id="folderBreadcrumbs"></div>
+              <span class="folder-nav-hint" id="folderNavHint"></span>
+            </div>
+
+            <div class="desktop-empty" id="desktopEmpty">
+              <div class="empty-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+                  <path d="M8 20h8M12 16v4"></path>
+                </svg>
+              </div>
+              <h2>尚未加载桌面扫描数据</h2>
+              <p>点击右上角「开始识别」只读扫描桌面及内部文件夹，随后可通过「生成方案」安全预览整理去向。</p>
+            </div>
+
+            <div class="desktop-grid windows-desktop-grid" id="desktopGrid"></div>
+          </div>
+        </section>
+
+        <!-- 视图 2：安全整理方案 -->
+        <section id="viewPlan" class="view-panel">
+          <div class="plan-shell">
+            <div class="plan-toolbar">
+              <div class="plan-root-group">
+                <label for="planArchiveRoot">分区存放根目录</label>
+                <input id="planArchiveRoot" type="text" placeholder="默认为当前桌面路径（各分类建立大文件夹并生成说明文档）" />
+                <button class="btn btn-secondary" id="btnRefreshPlan" type="button">刷新方案</button>
+              </div>
+              <div class="plan-exec-group">
+                <button class="btn btn-success" id="btnExecutePlan" type="button" disabled>安全执行整理</button>
+              </div>
+            </div>
+
+            <div class="conservation-banner hidden" id="conservationBanner">
+              <div class="conservation-info" id="conservationInfo"></div>
+              <button class="btn btn-warning" id="btnQuickRollback" type="button">一键还原此事务</button>
+            </div>
+
+            <div class="kpi-strip" id="planKpiStrip">
+              <div class="kpi-card"><span class="kpi-label">归档移动</span><strong id="kpiMoves">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">混合目录拆分</span><strong id="kpiSplits">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">待确认暂存</span><strong id="kpiQuarantines">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">原位保留</span><strong id="kpiKeeps">0</strong></div>
+              <div class="kpi-card"><span class="kpi-label">重名避让</span><strong id="kpiConflicts">0</strong></div>
+              <div class="kpi-card kpi-safe"><span class="kpi-label">永久删除</span><strong>0</strong></div>
+            </div>
+
+            <div class="plan-empty" id="planEmpty">
+              <p>完成桌面扫描后，点击「生成方案」即可预览每项文件的操作、目标分类与零删除安全账目。</p>
+            </div>
+
+            <div class="table-scroll hidden" id="planTableWrap">
+              <table class="inventory-table plan-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px"><input id="chkSelectAllOps" type="checkbox" title="全选或取消全选" /></th>
+                    <th>项目名称</th>
+                    <th>风险级别</th>
+                    <th>整理动作</th>
+                    <th>目标分区</th>
+                    <th>目标路径（只移不删）</th>
+                  </tr>
+                </thead>
+                <tbody id="planTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 视图 3：整理后分区预览 -->
+        <section id="viewZones" class="view-panel">
+          <div class="zones-toolbar">
+            <span>以下按目标分区汇总显示（点击执行前不会修改任何磁盘文件）</span>
+            <span class="zones-advice-inline" id="zonesAdviceInline"></span>
+          </div>
+          <div class="zones-grid" id="zonesGrid"></div>
+        </section>
+
+        <!-- 视图 4：事务日志与全量清单 -->
+        <section id="viewHistory" class="view-panel">
+          <div class="history-layout">
+            <div class="tx-card">
+              <div class="card-header">
+                <h3>事务日志与一键还原 (WAL Journal)</h3>
+                <button class="btn-mini" id="btnRefreshTx" type="button">刷新</button>
+              </div>
+              <div class="tx-list" id="txList">
+                <div class="muted">暂无整理执行记录。</div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="card-header">
+                <h3>当前目录清单</h3>
+                <span class="muted tabular" id="tableCountHint">共 0 项</span>
+              </div>
+              <div class="table-scroll">
+                <table class="inventory-table">
+                  <thead>
+                    <tr>
+                      <th>名称</th>
+                      <th>内容类型</th>
+                      <th>建议分区</th>
+                      <th>识别依据</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inventoryTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 右侧极简单结果卡片 -->
+      <aside class="inspector-drawer" id="inspectorDrawer">
+        <div class="drawer-empty" id="drawerEmpty">
+          <div class="drawer-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </div>
+          <h3>选择项目查看结果</h3>
+          <p>单击任意桌面图标查看识别类型与分类去向；双击文件夹可展开内部已预识别的文件。</p>
+        </div>
+
+        <div class="drawer-content hidden" id="drawerContent">
+          <div class="result-header">
+            <div class="result-icon" id="drawerIcon"></div>
+            <div class="result-title-wrap">
+              <h2 id="drawerTitle">-</h2>
+              <div class="result-subname" id="drawerSubname">-</div>
+            </div>
+          </div>
+
+          <div class="single-result-card">
+            <div class="result-field">
+              <span class="field-label">内容类型</span>
+              <div class="field-value-lg" id="dContentType">-</div>
+            </div>
+
+            <div class="result-field">
+              <span class="field-label">归类去向</span>
+              <div class="category-result-row">
+                <span class="cat-badge" id="dCategoryBadge">-</span>
+                <span class="zone-arrow">→</span>
+                <span class="zone-text" id="dZone">-</span>
+              </div>
+            </div>
+
+            <div class="result-field">
+              <span class="field-label">判断摘要</span>
+              <p class="result-conclusion" id="dConclusion">-</p>
+            </div>
+
+            <div class="result-field hidden" id="dPlanActionRow">
+              <span class="field-label">整理动作调整</span>
+              <select id="dPlanActionSelect"></select>
+            </div>
+          </div>
+
+          <div class="folder-action-box hidden" id="dFolderAction">
+            <button class="btn btn-primary btn-full" id="btnOpenFolder" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+              点开文件夹内容
+            </button>
+            <div class="folder-hint-sub">也可在桌面画布上双击文件夹直接进入</div>
+          </div>
+
+          <details class="raw-details" id="dRawDetails">
+            <summary>原始路径与提取摘要</summary>
+            <div class="raw-details-body">
+              <div class="raw-path" id="dPath">-</div>
+              <pre class="excerpt-box hidden" id="dExcerpt"></pre>
+            </div>
+          </details>
+
+          <div class="readonly-footer" id="drawerSafetyFooter">
+            <span class="status-dot dot-safe" aria-hidden="true"></span>
+            零删除保护 · 执行后支持随时还原
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- 底部任务栏 -->
+    <footer class="taskbar">
+      <div class="taskbar-left">
+        <div class="win-start-pill">分类筛选</div>
+        <div class="category-filters" id="categoryFilters">
+          <button class="cat-chip active" data-category="ALL">全部</button>
+        </div>
+      </div>
+      <div class="taskbar-right">
+        <span id="taskbarScanInfo">未扫描</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- 二次确认执行弹窗 -->
+  <div class="modal-backdrop hidden" id="confirmExecuteModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>确认执行桌面整理</h3>
+        <button class="icon-close" id="btnCloseConfirm" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="confirm-summary" id="confirmSummary"></div>
+      <div class="confirm-guarantees">
+        <div><span class="status-dot dot-safe"></span> <strong>就地分区</strong>：按分类创建大文件夹（如 <code>【工作文档】</code>、<code>【代码文件】</code>），并生成 <code>桌面整理说明.md</code></div>
+        <div><span class="status-dot dot-safe"></span> <strong>零永久删除</strong>：待清理项仅移入 <code>【待确认清理区】</code>，不删任何文件</div>
+        <div><span class="status-dot dot-safe"></span> <strong>账目守恒</strong>：移动前后校验文件数量与哈希，随时支持一键还原</div>
+      </div>
+      <div class="modal-actions">
+        <span></span>
+        <div class="modal-btns">
+          <button class="btn btn-ghost" id="btnCancelConfirm" type="button">返回检查</button>
+          <button class="btn btn-success" id="btnConfirmExecute" type="button">确认执行</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 大模型配置弹窗 -->
+  <div class="modal-backdrop hidden" id="configModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>大模型引擎配置</h3>
+        <button class="icon-close" id="btnCloseConfig" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="modal-desc">
+        密钥仅保存在本项目本地 <code>.env</code> 文件中；未配置 API Key 时自动使用本地规则解析。
+      </p>
+      <form id="configForm" class="config-form">
+        <div class="form-row">
+          <label for="cfgProvider">推理引擎模式</label>
+          <select id="cfgProvider">
+            <option value="auto">自动检测已配置的 API Key（大模型优先）</option>
+            <option value="qwen">通义千问 Qwen（阿里云百炼 DashScope）</option>
+            <option value="openai">OpenAI / OpenAI 兼容接口</option>
+            <option value="deepseek">DeepSeek API</option>
+            <option value="gemini">Google Gemini API</option>
+            <option value="local">纯本地解析模式（不调用外部 API）</option>
+          </select>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgQwenKey">通义千问 API Key (DASHSCOPE_API_KEY)</label>
+            <input id="cfgQwenKey" type="password" placeholder="sk-... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgQwenModel">千问模型</label>
+            <input id="cfgQwenModel" type="text" placeholder="qwen-plus" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cfgQwenBase">千问 Base URL</label>
+          <input id="cfgQwenBase" type="text" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgOpenaiKey">OpenAI API Key</label>
+            <input id="cfgOpenaiKey" type="password" placeholder="sk-... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgOpenaiModel">OpenAI 模型</label>
+            <input id="cfgOpenaiModel" type="text" placeholder="gpt-4o-mini" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cfgOpenaiBase">OpenAI Base URL（可选）</label>
+          <input id="cfgOpenaiBase" type="text" placeholder="https://api.openai.com/v1" />
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgDeepseekKey">DeepSeek API Key</label>
+            <input id="cfgDeepseekKey" type="password" placeholder="sk-... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgDeepseekModel">DeepSeek 模型</label>
+            <input id="cfgDeepseekModel" type="text" placeholder="deepseek-chat" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="cfgGeminiKey">Gemini API Key</label>
+            <input id="cfgGeminiKey" type="password" placeholder="AIza... (留空保持不变)" />
+          </div>
+          <div class="form-row">
+            <label for="cfgGeminiModel">Gemini 模型</label>
+            <input id="cfgGeminiModel" type="text" placeholder="gemini-2.5-flash" />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <span class="config-msg" id="configMsg"></span>
+          <div class="modal-btns">
+            <button class="btn btn-ghost" id="btnCancelConfig" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">保存配置</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>window.__STANDALONE_REPORT__ = {"report_id":"rep_de0b8e38ef","generated_at":"2026-11-27 20:13:02","read_only":true,"scan_mode":"custom_dir","scanned_paths":["D:\\桌面整理agent\\demo_desktop"],"current_folder_path":"D:\\桌面整理agent\\demo_desktop","rows_per_col":9,"wallpaper_data_uri":null,"engine_mode":"local_fallback","llm_provider":null,"llm_model":null,"fallback_reason":"当前配置为纯本地模式 (LLM_PROVIDER=local)","total_items":18,"items":[{"id":"item_7683ab0be501","name":"临时截图与未整理杂项","display_name":"临时截图与未整理杂项","path":"D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项","source":"custom_dir","extension":"","is_dir":true,"is_hidden":false,"kind":"folder","size_bytes":0,"modified_at":"2026-11-27 17:03:46","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"folder_inspector","success":true,"title":"临时截图与未整理杂项","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{"total_files":2,"total_dirs":0,"direct_children_count":2,"truncated":false,"is_mixed_docs":false,"top_extensions":{".txt":1,".zip":1},"top_children":["📄 会议白板记录.txt","📄 旧版安装包.zip"],"markers":[]},"text_excerpt":"顶层目录:\n📄 会议白板记录.txt\n📄 旧版安装包.zip\n\n抽样文件:\n会议白板记录.txt\n旧版安装包.zip","clues":["抽样统计: 2 个文件, 0 个子文件夹","顶层内容: 📄 会议白板记录.txt, 📄 旧版安装包.zip","主要文件类型分布: .txt×1, .zip×1"],"error":null}},{"id":"item_d837d2c24f80","name":"打印版","display_name":"打印版","path":"D:\\桌面整理agent\\demo_desktop\\打印版","source":"custom_dir","extension":"","is_dir":true,"is_hidden":false,"kind":"folder","size_bytes":0,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:32:53","icon_data_uri":null,"position":{"col":0,"row":1,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"folder_inspector","success":true,"title":"打印版","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{"total_files":3,"total_dirs":0,"direct_children_count":3,"truncated":false,"is_mixed_docs":true,"top_extensions":{".pdf":3},"top_children":["📄 出差发票报销.pdf","📄 房屋租赁合同.pdf","📄 计量经济学复习讲义.pdf"],"markers":[]},"text_excerpt":"顶层目录:\n📄 出差发票报销.pdf\n📄 房屋租赁合同.pdf\n📄 计量经济学复习讲义.pdf\n\n抽样文件:\n出差发票报销.pdf\n房屋租赁合同.pdf\n计量经济学复习讲义.pdf\n\n内部文档抽样:\n- 出差发票报销.pdf (差旅电子发票): 增值税电子发票 价税合计金额 1200 元 差旅报销\n- 房屋租赁合同.pdf (房屋租赁协议): 甲方与乙方签署房屋租赁合同及违约责任条款\n- 计量经济学复习讲义.pdf (时间序列与计量经济学讲义): 金融计量课程讲义与回归模型论文摘要","clues":["抽样统计: 3 个文件, 0 个子文件夹","检测到包含多份或多种类型文档（可双击点开查看内部每份文件的细分类型）","顶层内容: 📄 出差发票报销.pdf, 📄 房屋租赁合同.pdf, 📄 计量经济学复习讲义.pdf","主要文件类型分布: .pdf×3"],"error":null}},{"id":"item_36071e1a9986","name":"智能助手前端工程_源码","display_name":"智能助手前端工程_源码","path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码","source":"custom_dir","extension":"","is_dir":true,"is_hidden":false,"kind":"folder","size_bytes":0,"modified_at":"2026-11-27 17:03:46","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":2,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"folder_inspector","success":true,"title":"智能助手前端工程_源码","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{"total_files":3,"total_dirs":1,"direct_children_count":3,"truncated":false,"is_mixed_docs":false,"top_extensions":{".json":1,".md":1,".ts":1},"top_children":["📄 package.json","📄 README.md","📁 src"],"markers":["发现 package.json (Node.js / 前端项目)"]},"text_excerpt":"顶层目录:\n📄 package.json\n📄 README.md\n📁 src\n\n抽样文件:\npackage.json\nREADME.md\nsrc\\index.ts\n\n[README.md]\n# Desktop UI Project\r\n前端源码仓库，包含组件与构建脚本。","clues":["抽样统计: 3 个文件, 1 个子文件夹","顶层内容: 📄 package.json, 📄 README.md, 📁 src","主要文件类型分布: .json×1, .md×1, .ts×1","发现 package.json (Node.js / 前端项目)"],"error":null}},{"id":"item_39d4b0885f70","name":"机器学习课程资料","display_name":"机器学习课程资料","path":"D:\\桌面整理agent\\demo_desktop\\机器学习课程资料","source":"custom_dir","extension":"","is_dir":true,"is_hidden":false,"kind":"folder","size_bytes":0,"modified_at":"2026-11-27 17:03:46","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":3,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"folder_inspector","success":true,"title":"机器学习课程资料","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{"total_files":2,"total_dirs":0,"direct_children_count":2,"truncated":false,"is_mixed_docs":false,"top_extensions":{".pdf":1,".txt":1},"top_children":["📄 期末复习题库与论文阅读.pdf","📄 第1章_线性回归讲义.txt"],"markers":[]},"text_excerpt":"顶层目录:\n📄 期末复习题库与论文阅读.pdf\n📄 第1章_线性回归讲义.txt\n\n抽样文件:\n期末复习题库与论文阅读.pdf\n第1章_线性回归讲义.txt\n\n内部文档抽样:\n- 期末复习题库与论文阅读.pdf (机器学习课程复习题): 机器学习期末复习题与实验指导书","clues":["抽样统计: 2 个文件, 0 个子文件夹","顶层内容: 📄 期末复习题库与论文阅读.pdf, 📄 第1章_线性回归讲义.txt","主要文件类型分布: .pdf×1, .txt×1"],"error":null}},{"id":"item_cb16fc8c9e74","name":"11月差旅报销电子发票汇总.pdf","display_name":"11月差旅报销电子发票汇总.pdf","path":"D:\\桌面整理agent\\demo_desktop\\11月差旅报销电子发票汇总.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1321,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":0,"row":4,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"差旅费报销电子发票","author":"财务中心","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"增值税电子普通发票 - 差旅报销单纳税人识别号：91310000MA1234567X价税合计金额：人民币 2,480.00 元","clues":["PDF 标题元数据: 差旅费报销电子发票","作者: 财务中心","页数: 1 页","正文提取成功 (63 字)"],"error":null}},{"id":"item_e369af119dc2","name":"2026Q4产品研发周报_第12周.docx","display_name":"2026Q4产品研发周报_第12周.docx","path":"D:\\桌面整理agent\\demo_desktop\\2026Q4产品研发周报_第12周.docx","source":"custom_dir","extension":".docx","is_dir":false,"is_hidden":false,"kind":"word","size_bytes":1494,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":0,"row":5,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"word_docx_inspector","success":true,"title":"2026年Q4产品研发周报","author":"产品研发部","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":74,"folder_stats":{},"text_excerpt":"2026 Q4 第12周产品研发周报\n一、本周项目进度：完成桌面Agent内容识别引擎与可视化界面联调。\n二、下周工作计划：推进测试验收与版本发布。","clues":["文档标题属性: 2026年Q4产品研发周报","创建者: 产品研发部","首段内容: 2026 Q4 第12周产品研发周报","提取段落数: 3"],"error":null}},{"id":"item_0dd1d0eacff5","name":"2026部门预算与报销明细.xlsx","display_name":"2026部门预算与报销明细.xlsx","path":"D:\\桌面整理agent\\demo_desktop\\2026部门预算与报销明细.xlsx","source":"custom_dir","extension":".xlsx","is_dir":false,"is_hidden":false,"kind":"spreadsheet","size_bytes":5104,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":6,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"spreadsheet_inspector","success":true,"title":"2026部门预算与报销明细","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"[Sheet: 部门预算明细]\n科目 | 预算金额(元) | 报销状态 | 备注\n云服务器采购 | 12000 | 已审批 | 年度基础设施费用\n差旅交通费 | 3500 | 待报销 | 11月出差票据","clues":["工作表: 部门预算明细"],"error":null}},{"id":"item_327e98d284ec","name":"Attention_Is_All_You_Need_中文精读.pdf","display_name":"Attention_Is_All_You_Need_中文精读.pdf","path":"D:\\桌面整理agent\\demo_desktop\\Attention_Is_All_You_Need_中文精读.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1560,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":0,"row":7,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"Transformer 论文笔记与结构解析","author":"Research Note","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"Abstract: Transformer architecture based solely on attention mechanisms.Introduction: 论文精读笔记与实验对比分析，包含多头注意力机制详解。References: Vaswani et al. arXiv 2017.","clues":["PDF 标题元数据: Transformer 论文笔记与结构解析","作者: Research Note","页数: 1 页","正文提取成功 (150 字)"],"error":null}},{"id":"item_427e32fff4d1","name":"Figma 设计工具.lnk","display_name":"Figma 设计工具","path":"D:\\桌面整理agent\\demo_desktop\\Figma 设计工具.lnk","source":"custom_dir","extension":".lnk","is_dir":false,"is_hidden":false,"kind":"software_shortcut","size_bytes":283,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":0,"row":8,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"shortcut_lnk_inspector","success":true,"title":"Figma UI 协作设计软件","author":null,"target_path":"C:\\Users\\Demo\\AppData\\Local\\Figma\\Figma.exe","target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":"Figma UI 协作设计软件","page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"快捷方式目标: C:\\Users\\Demo\\AppData\\Local\\Figma\\Figma.exe | 快捷方式描述: Figma UI 协作设计软件 | 软件特征匹配: 视觉设计与音视频创作软件","clues":["快捷方式目标: C:\\Users\\Demo\\AppData\\Local\\Figma\\Figma.exe","快捷方式描述: Figma UI 协作设计软件","软件特征匹配: 视觉设计与音视频创作软件"],"error":null}},{"id":"item_5e4c1b69f61a","name":"Google Chrome.lnk","display_name":"Google Chrome","path":"D:\\桌面整理agent\\demo_desktop\\Google Chrome.lnk","source":"custom_dir","extension":".lnk","is_dir":false,"is_hidden":false,"kind":"software_shortcut","size_bytes":307,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"shortcut_lnk_inspector","success":true,"title":"Chrome 网页浏览器","author":null,"target_path":"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":"Chrome 网页浏览器","page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"快捷方式目标: C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe | 快捷方式描述: Chrome 网页浏览器 | 软件特征匹配: 网页浏览器","clues":["快捷方式目标: C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","快捷方式描述: Chrome 网页浏览器","软件特征匹配: 网页浏览器"],"error":null}},{"id":"item_9399eb10091b","name":"NodeJS_v24_Setup_Installer.exe","display_name":"NodeJS_v24_Setup_Installer.exe","path":"D:\\桌面整理agent\\demo_desktop\\NodeJS_v24_Setup_Installer.exe","source":"custom_dir","extension":".exe","is_dir":false,"is_hidden":false,"kind":"executable","size_bytes":130,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":1,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"executable_pe_inspector","success":true,"title":"NodeJS_v24_Setup_Installer","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"特征匹配: 软件安装程序 / 更新器","clues":["特征匹配: 软件安装程序 / 更新器"],"error":null}},{"id":"item_6ab5c29de6df","name":"Steam.url","display_name":"Steam","path":"D:\\桌面整理agent\\demo_desktop\\Steam.url","source":"custom_dir","extension":".url","is_dir":false,"is_hidden":false,"kind":"web_shortcut","size_bytes":56,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":2,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"shortcut_url_inspector","success":true,"title":"Steam","author":null,"target_path":null,"target_args":null,"target_url":"steam://open/main","app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"目标 URL: steam://open/main | 软件特征匹配: Steam 游戏快捷方式 | 软件特征匹配: 游戏平台与游戏客户端","clues":["目标 URL: steam://open/main","软件特征匹配: Steam 游戏快捷方式","软件特征匹配: 游戏平台与游戏客户端"],"error":null}},{"id":"item_c18263129ab8","name":"Visual Studio Code.lnk","display_name":"Visual Studio Code","path":"D:\\桌面整理agent\\demo_desktop\\Visual Studio Code.lnk","source":"custom_dir","extension":".lnk","is_dir":false,"is_hidden":false,"kind":"software_shortcut","size_bytes":385,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":3,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"shortcut_lnk_inspector","success":true,"title":"Visual Studio Code 代码编辑器","author":null,"target_path":"C:\\Users\\Demo\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe","target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":"Visual Studio Code 代码编辑器","page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"快捷方式目标: C:\\Users\\Demo\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe | 工作目录: D:\\Projects | 快捷方式描述: Visual Studio Code 代码编辑器 | 软件特征匹配: 开发工具 / 代码编辑器 / IDE","clues":["快捷方式目标: C:\\Users\\Demo\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe","工作目录: D:\\Projects","快捷方式描述: Visual Studio Code 代码编辑器","软件特征匹配: 开发工具 / 代码编辑器 / IDE"],"error":null}},{"id":"item_f83f1c34c9d2","name":"屏幕截图_2026-11-20.png","display_name":"屏幕截图_2026-11-20.png","path":"D:\\桌面整理agent\\demo_desktop\\屏幕截图_2026-11-20.png","source":"custom_dir","extension":".png","is_dir":false,"is_hidden":false,"kind":"image","size_bytes":185,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":1,"row":4,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"image_inspector","success":true,"title":"屏幕截图_2026-11-20.png","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"图片/摄影素材 (.png) | 分辨率: 64×64","clues":["图片/摄影素材 (.png)","分辨率: 64×64"],"error":null}},{"id":"item_d67710f0d409","name":"微信 WeChat.lnk","display_name":"微信 WeChat","path":"D:\\桌面整理agent\\demo_desktop\\微信 WeChat.lnk","source":"custom_dir","extension":".lnk","is_dir":false,"is_hidden":false,"kind":"software_shortcut","size_bytes":282,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":5,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"shortcut_lnk_inspector","success":true,"title":"WeChat 即时通讯桌面客户端","author":null,"target_path":"C:\\Program Files\\Tencent\\WeChat\\WeChat.exe","target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":"WeChat 即时通讯桌面客户端","page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"快捷方式目标: C:\\Program Files\\Tencent\\WeChat\\WeChat.exe | 快捷方式描述: WeChat 即时通讯桌面客户端 | 软件特征匹配: 即时通讯与协同办公软件","clues":["快捷方式目标: C:\\Program Files\\Tencent\\WeChat\\WeChat.exe","快捷方式描述: WeChat 即时通讯桌面客户端","软件特征匹配: 即时通讯与协同办公软件"],"error":null}},{"id":"item_18ea024c7ac9","name":"技术开发外包协议_2026终版.pdf","display_name":"技术开发外包协议_2026终版.pdf","path":"D:\\桌面整理agent\\demo_desktop\\技术开发外包协议_2026终版.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1494,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":6,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"软件系统技术开发外包协议","author":"法务部","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"软件系统技术开发外包协议甲方：星辰科技有限公司 乙方：云帆软件工作室第一条 项目内容与交付标准：乙方负责开发智能桌面整理系统。第二条 保密条款与违约责任：双方应对商业秘密严格保密。","clues":["PDF 标题元数据: 软件系统技术开发外包协议","作者: 法务部","页数: 1 页","正文提取成功 (90 字)"],"error":null}},{"id":"item_e13909b8df4e","name":"深度学习课程读书笔记.docx","display_name":"深度学习课程读书笔记.docx","path":"D:\\桌面整理agent\\demo_desktop\\深度学习课程读书笔记.docx","source":"custom_dir","extension":".docx","is_dir":false,"is_hidden":false,"kind":"word","size_bytes":1481,"modified_at":"2026-11-27 17:32:52","created_at":"2026-11-27 17:03:44","icon_data_uri":null,"position":{"col":1,"row":7,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"word_docx_inspector","success":true,"title":"深度学习核心概念学习笔记","author":"学习记录","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":57,"folder_stats":{},"text_excerpt":"深度学习课程笔记与习题整理\n章节一：反向传播算法与梯度下降优化器总结。\n章节二：卷积神经网络与注意力机制讲义摘要。","clues":["文档标题属性: 深度学习核心概念学习笔记","创建者: 学习记录","首段内容: 深度学习课程笔记与习题整理","提取段落数: 3"],"error":null}},{"id":"item_85d17778c6a2","name":"设计素材备份包.zip","display_name":"设计素材备份包.zip","path":"D:\\桌面整理agent\\demo_desktop\\设计素材备份包.zip","source":"custom_dir","extension":".zip","is_dir":false,"is_hidden":false,"kind":"archive","size_bytes":251,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":1,"row":8,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"archive_inspector","success":true,"title":"设计素材备份包.zip","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"压缩包内文件预览:\nicons/logo.svg\nreadme.txt","clues":["压缩归档文件 (.zip)","内含 2 个条目"],"error":null}}],"classifications":{"item_7683ab0be501":{"item_id":"item_7683ab0be501","content_type":"混合文件夹（含 2 类）","category":"临时与安装包","suggested_zone":"临时归档/待清理目录","confidence":0.89,"summary":"已全部预识别内含 2 项：工作文档(1)、临时与安装包(1)。双击可直接查看每项文件分类。","reason":"文件夹名称与内部混合文件类型显示为临时暂存区。","tags":["临时文件","待整理","文件夹"],"evidence_source":"本地内容解析引擎"},"item_d837d2c24f80":{"item_id":"item_d837d2c24f80","content_type":"混合文件夹（含 3 类）","category":"工作文档","suggested_zone":"建议点开按内部文件类型拆分归档","confidence":0.88,"summary":"已全部预识别内含 3 项：工作文档(1)、学习与资料(1)、财务与票据(1)。双击可直接查看每项文件分类。","reason":"目录抽样发现包含多份不同类型的 PDF 或办公文档。","tags":["混合文档","建议点开查看","文件夹"],"evidence_source":"本地内容解析引擎"},"item_36071e1a9986":{"item_id":"item_36071e1a9986","content_type":"混合文件夹（含 2 类）","category":"开发与项目","suggested_zone":"开发与项目/Workspace目录","confidence":0.92,"summary":"已全部预识别内含 3 项：开发与项目(2)、代码文件(1)。双击可直接查看每项文件分类。","reason":"目录扫描发现代码文件或工程标记（发现 package.json (Node.js / 前端项目)）。","tags":["代码项目","文件夹","建议移入Workspace"],"evidence_source":"本地内容解析引擎"},"item_39d4b0885f70":{"item_id":"item_39d4b0885f70","content_type":"课程学习与研究资料文件夹","category":"学习与资料","suggested_zone":"学习与资料/课程与文献","confidence":0.9,"summary":"已预识别内含 2 项（学习与资料(2)）。双击可直接浏览内部文件。","reason":"文件夹名称及内部文件分布指向课程学习或学术研究资料。","tags":["学习资料","文件夹","知识库"],"evidence_source":"本地内容解析引擎"},"item_cb16fc8c9e74":{"item_id":"item_cb16fc8c9e74","content_type":"财务票据 / 财务分析 (PDF)","category":"财务与票据","suggested_zone":"财务与票据/报销与预算","confidence":0.92,"summary":"识别为财务报销、发票或预算分析类 PDF。","reason":"文件名或正文提取到发票、报销、预算或金额等明确财务关键词。","tags":["财务","票据/预算",".pdf"],"evidence_source":"本地内容解析引擎"},"item_e369af119dc2":{"item_id":"item_e369af119dc2","content_type":"工作汇报 / 业务脚本 (Word)","category":"工作文档","suggested_zone":"工作文档/汇报与方案","confidence":0.91,"summary":"工作进度汇报、产品需求或业务办公用途的 Word。","reason":"文件名或正文段落体现周报、方案规划或会议纪要特征。","tags":["工作汇报","方案文档",".docx"],"evidence_source":"本地内容解析引擎"},"item_0dd1d0eacff5":{"item_id":"item_0dd1d0eacff5","content_type":"财务票据 / 财务分析 (表格)","category":"财务与票据","suggested_zone":"财务与票据/报销与预算","confidence":0.92,"summary":"识别为财务报销、发票或预算分析类 表格。","reason":"文件名或正文提取到发票、报销、预算或金额等明确财务关键词。","tags":["财务","票据/预算",".xlsx"],"evidence_source":"本地内容解析引擎"},"item_327e98d284ec":{"item_id":"item_327e98d284ec","content_type":"学术论文 / 学习笔记 (PDF)","category":"学习与资料","suggested_zone":"学习与资料/论文与笔记","confidence":0.91,"summary":"识别为课程作业、讲义实验或学术研究用途的 PDF。","reason":"文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。","tags":["论文/学习","知识沉淀",".pdf"],"evidence_source":"本地内容解析引擎"},"item_427e32fff4d1":{"item_id":"item_427e32fff4d1","content_type":"创意设计与音视频制作软件","category":"媒体与设计","suggested_zone":"桌面软件区/设计创作","confidence":0.9,"summary":"Figma 设计工具 为视觉设计或多媒体创作软件。","reason":"软件名称或目标路径匹配设计创作软件特征。","tags":["设计软件","多媒体","软件"],"evidence_source":"本地内容解析引擎"},"item_5e4c1b69f61a":{"item_id":"item_5e4c1b69f61a","content_type":"常用桌面应用软件","category":"软件与常用工具","suggested_zone":"桌面左侧/高频软件区","confidence":0.87,"summary":"Chrome 网页浏览器 为日常办公、浏览或通讯软件。","reason":"解析快捷方式或可执行元数据确认属于常用桌面软件（快捷方式目标: C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe, 快捷方式描述: Chrome 网页浏览器）。","tags":["常用软件","快捷方式"],"evidence_source":"本地内容解析引擎"},"item_9399eb10091b":{"item_id":"item_9399eb10091b","content_type":"软件安装程序 / 更新包","category":"临时与安装包","suggested_zone":"临时归档/安装包待清理","confidence":0.9,"summary":"NodeJS_v24_Setup_Installer.exe 为桌面上的可执行安装程序。","reason":"文件类型为可执行文件且名称/属性包含安装特征，建议安装完成后移出桌面。","tags":["安装包","可执行程序","待清理"],"evidence_source":"本地内容解析引擎"},"item_6ab5c29de6df":{"item_id":"item_6ab5c29de6df","content_type":"游戏与影音娱乐软件","category":"生活与娱乐","suggested_zone":"娱乐与个人应用/快捷方式","confidence":0.9,"summary":"Steam 为游戏平台或影音娱乐应用。","reason":"快捷方式目标或 URL 协议匹配游戏/影音软件。","tags":["娱乐","游戏/影音","软件"],"evidence_source":"本地内容解析引擎"},"item_c18263129ab8":{"item_id":"item_c18263129ab8","content_type":"开发工具 / IDE 与编程辅助软件","category":"开发与项目","suggested_zone":"桌面左侧/开发工具区","confidence":0.93,"summary":"Visual Studio Code 代码编辑器 是编程开发类软件快捷方式。","reason":"解析快捷方式目标/软件信息匹配开发工具特征（C:\\Users\\Demo\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe）。","tags":["开发工具","IDE","软件快捷方式"],"evidence_source":"本地内容解析引擎"},"item_f83f1c34c9d2":{"item_id":"item_f83f1c34c9d2","content_type":"桌面临时屏幕截图","category":"临时与安装包","suggested_zone":"临时归档/截图归类","confidence":0.88,"summary":"桌面临时保存的屏幕截图文件，建议定期归档或清理。","reason":"图像文件命名模式符合系统截屏或即时通讯截图特征。","tags":["截图","临时文件","图片"],"evidence_source":"本地内容解析引擎"},"item_d67710f0d409":{"item_id":"item_d67710f0d409","content_type":"常用桌面应用软件","category":"软件与常用工具","suggested_zone":"桌面左侧/高频软件区","confidence":0.87,"summary":"WeChat 即时通讯桌面客户端 为日常办公、浏览或通讯软件。","reason":"解析快捷方式或可执行元数据确认属于常用桌面软件（快捷方式目标: C:\\Program Files\\Tencent\\WeChat\\WeChat.exe, 快捷方式描述: WeChat 即时通讯桌面客户端）。","tags":["常用软件","快捷方式"],"evidence_source":"本地内容解析引擎"},"item_18ea024c7ac9":{"item_id":"item_18ea024c7ac9","content_type":"合同与法务协议 (PDF)","category":"工作文档","suggested_zone":"工作文档/合同与法务","confidence":0.94,"summary":"包含甲乙方权利义务或签约条款的正式协议 PDF 文档。","reason":"提取文本包含合同/协议/甲乙方/条款等法律商务特征。","tags":["合同协议","商务法务","PDF"],"evidence_source":"本地内容解析引擎"},"item_e13909b8df4e":{"item_id":"item_e13909b8df4e","content_type":"学术论文 / 学习笔记 (Word)","category":"学习与资料","suggested_zone":"学习与资料/论文与笔记","confidence":0.91,"summary":"识别为课程作业、讲义实验或学术研究用途的 Word。","reason":"文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。","tags":["论文/学习","知识沉淀",".docx"],"evidence_source":"本地内容解析引擎"},"item_85d17778c6a2":{"item_id":"item_85d17778c6a2","content_type":"压缩归档包","category":"临时与安装包","suggested_zone":"临时归档/压缩包整理","confidence":0.89,"summary":"压缩归档文件 设计素材备份包.zip，建议解压归位后清理原压缩包。","reason":"文件格式为压缩包，通常属于中转分发或待归档资源。","tags":["压缩包","待整理"],"evidence_source":"本地内容解析引擎"}},"categories":[{"category":"临时与安装包","color":"#F97316","description":"软件安装包、压缩归档包与桌面临时待整理杂物","item_ids":["item_7683ab0be501","item_9399eb10091b","item_f83f1c34c9d2","item_85d17778c6a2"],"count":4},{"category":"工作文档","color":"#06B6D4","description":"合同协议、工作周报、方案规划、演示文稿与业务表格","item_ids":["item_d837d2c24f80","item_e369af119dc2","item_18ea024c7ac9"],"count":3},{"category":"学习与资料","color":"#F59E0B","description":"学术论文、课程讲义、读书笔记与技术教程资料","item_ids":["item_39d4b0885f70","item_327e98d284ec","item_e13909b8df4e"],"count":3},{"category":"软件与常用工具","color":"#3B82F6","description":"浏览器、即时通讯、办公软件与高频效率工具快捷方式","item_ids":["item_5e4c1b69f61a","item_d67710f0d409"],"count":2},{"category":"开发与项目","color":"#8B5CF6","description":"IDE 编辑器、运维工具、源码工程与技术项目文件夹","item_ids":["item_36071e1a9986","item_c18263129ab8"],"count":2},{"category":"财务与票据","color":"#10B981","description":"发票报销、预算明细、采购账单与税务档案","item_ids":["item_cb16fc8c9e74","item_0dd1d0eacff5"],"count":2},{"category":"媒体与设计","color":"#EC4899","description":"设计工具、图像素材、截屏图片与音视频文件","item_ids":["item_427e32fff4d1"],"count":1},{"category":"生活与娱乐","color":"#6366F1","description":"游戏平台、影音播放与个人兴趣娱乐应用","item_ids":["item_6ab5c29de6df"],"count":1}],"folder_reports":{"d:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项":{"report_id":"dir_208c55e8d6","generated_at":"2026-11-27 20:13:02","read_only":true,"scan_mode":"folder_drilldown","scanned_paths":["D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项"],"current_folder_path":"D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项","rows_per_col":8,"wallpaper_data_uri":null,"engine_mode":"local_fallback","llm_provider":null,"llm_model":null,"fallback_reason":"当前配置为纯本地模式 (LLM_PROVIDER=local)","total_items":2,"items":[{"id":"item_514ddd5d1d59","name":"会议白板记录.txt","display_name":"会议白板记录.txt","path":"D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项\\会议白板记录.txt","source":"custom_dir","extension":".txt","is_dir":false,"is_hidden":false,"kind":"text_code","size_bytes":42,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"text_inspector","success":true,"title":"会议白板记录","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":14,"folder_stats":{},"text_excerpt":"临时备忘录：待清理桌面旧资料","clues":["文本/代码文件 (.txt)","首行内容: 临时备忘录：待清理桌面旧资料"],"error":null}},{"id":"item_67db04cb674b","name":"旧版安装包.zip","display_name":"旧版安装包.zip","path":"D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项\\旧版安装包.zip","source":"custom_dir","extension":".zip","is_dir":false,"is_hidden":false,"kind":"archive","size_bytes":22,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":1,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"archive_inspector","success":true,"title":"旧版安装包.zip","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{},"text_excerpt":"压缩包内文件预览:\n","clues":["压缩归档文件 (.zip)","内含 0 个条目"],"error":null}}],"classifications":{"item_514ddd5d1d59":{"item_id":"item_514ddd5d1d59","content_type":"通用办公文档 (文本/代码)","category":"工作文档","suggested_zone":"工作文档/待细分文档","confidence":0.78,"summary":"会议白板记录.txt 为桌面上的 文本/代码 格式文档。","reason":"依据文档格式及提取到的文本摘要归类为工作文档。","tags":["文本/代码","办公文档"],"evidence_source":"本地内容解析引擎"},"item_67db04cb674b":{"item_id":"item_67db04cb674b","content_type":"压缩归档包","category":"临时与安装包","suggested_zone":"临时归档/压缩包整理","confidence":0.89,"summary":"压缩归档文件 旧版安装包.zip，建议解压归位后清理原压缩包。","reason":"文件格式为压缩包，通常属于中转分发或待归档资源。","tags":["压缩包","待整理"],"evidence_source":"本地内容解析引擎"}},"categories":[{"category":"工作文档","color":"#06B6D4","description":"合同协议、工作周报、方案规划、演示文稿与业务表格","item_ids":["item_514ddd5d1d59"],"count":1},{"category":"临时与安装包","color":"#F97316","description":"软件安装包、压缩归档包与桌面临时待整理杂物","item_ids":["item_67db04cb674b"],"count":1}],"folder_reports":{},"organization_advice":["文件夹「临时截图与未整理杂项」内部共识别 2 项，涵盖 2 类。","同一文件夹内混有多种类型文件，建议按上方识别结果拆分归档。"],"agent_trace":[{"step_index":1,"phase":"文件夹预识别","action":"preanalyze_folder","detail":"已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项 内部 2 个项目","timestamp":"2026-11-27 20:13:02"}]},"d:\\桌面整理agent\\demo_desktop\\打印版":{"report_id":"dir_00adf7ef6f","generated_at":"2026-11-27 20:13:02","read_only":true,"scan_mode":"folder_drilldown","scanned_paths":["D:\\桌面整理agent\\demo_desktop\\打印版"],"current_folder_path":"D:\\桌面整理agent\\demo_desktop\\打印版","rows_per_col":8,"wallpaper_data_uri":null,"engine_mode":"local_fallback","llm_provider":null,"llm_model":null,"fallback_reason":"当前配置为纯本地模式 (LLM_PROVIDER=local)","total_items":3,"items":[{"id":"item_7645423f5eb0","name":"出差发票报销.pdf","display_name":"出差发票报销.pdf","path":"D:\\桌面整理agent\\demo_desktop\\打印版\\出差发票报销.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1127,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:32:53","icon_data_uri":null,"position":{"col":0,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"差旅电子发票","author":"财务","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"增值税电子发票 价税合计金额 1200 元 差旅报销","clues":["PDF 标题元数据: 差旅电子发票","作者: 财务","页数: 1 页","正文提取成功 (26 字)"],"error":null}},{"id":"item_b53814aea4ee","name":"房屋租赁合同.pdf","display_name":"房屋租赁合同.pdf","path":"D:\\桌面整理agent\\demo_desktop\\打印版\\房屋租赁合同.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1114,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:32:53","icon_data_uri":null,"position":{"col":0,"row":1,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"房屋租赁协议","author":"行政部","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"甲方与乙方签署房屋租赁合同及违约责任条款","clues":["PDF 标题元数据: 房屋租赁协议","作者: 行政部","页数: 1 页","正文提取成功 (20 字)"],"error":null}},{"id":"item_a27ca5397e56","name":"计量经济学复习讲义.pdf","display_name":"计量经济学复习讲义.pdf","path":"D:\\桌面整理agent\\demo_desktop\\打印版\\计量经济学复习讲义.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1120,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:32:53","icon_data_uri":null,"position":{"col":0,"row":2,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"时间序列与计量经济学讲义","author":"课程资料","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"金融计量课程讲义与回归模型论文摘要","clues":["PDF 标题元数据: 时间序列与计量经济学讲义","作者: 课程资料","页数: 1 页","正文提取成功 (17 字)"],"error":null}}],"classifications":{"item_7645423f5eb0":{"item_id":"item_7645423f5eb0","content_type":"财务票据 / 财务分析 (PDF)","category":"财务与票据","suggested_zone":"财务与票据/报销与预算","confidence":0.92,"summary":"识别为财务报销、发票或预算分析类 PDF。","reason":"文件名或正文提取到发票、报销、预算或金额等明确财务关键词。","tags":["财务","票据/预算",".pdf"],"evidence_source":"本地内容解析引擎"},"item_b53814aea4ee":{"item_id":"item_b53814aea4ee","content_type":"合同与法务协议 (PDF)","category":"工作文档","suggested_zone":"工作文档/合同与法务","confidence":0.94,"summary":"包含甲乙方权利义务或签约条款的正式协议 PDF 文档。","reason":"提取文本包含合同/协议/甲乙方/条款等法律商务特征。","tags":["合同协议","商务法务","PDF"],"evidence_source":"本地内容解析引擎"},"item_a27ca5397e56":{"item_id":"item_a27ca5397e56","content_type":"学术论文 / 学习笔记 (PDF)","category":"学习与资料","suggested_zone":"学习与资料/论文与笔记","confidence":0.91,"summary":"识别为课程作业、讲义实验或学术研究用途的 PDF。","reason":"文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。","tags":["论文/学习","知识沉淀",".pdf"],"evidence_source":"本地内容解析引擎"}},"categories":[{"category":"工作文档","color":"#06B6D4","description":"合同协议、工作周报、方案规划、演示文稿与业务表格","item_ids":["item_b53814aea4ee"],"count":1},{"category":"学习与资料","color":"#F59E0B","description":"学术论文、课程讲义、读书笔记与技术教程资料","item_ids":["item_a27ca5397e56"],"count":1},{"category":"财务与票据","color":"#10B981","description":"发票报销、预算明细、采购账单与税务档案","item_ids":["item_7645423f5eb0"],"count":1}],"folder_reports":{},"organization_advice":["文件夹「打印版」内部共识别 3 项，涵盖 3 类。","同一文件夹内混有多种类型文件，建议按上方识别结果拆分归档。"],"agent_trace":[{"step_index":1,"phase":"文件夹预识别","action":"preanalyze_folder","detail":"已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\打印版 内部 3 个项目","timestamp":"2026-11-27 20:13:02"}]},"d:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码":{"report_id":"dir_b80342e8c3","generated_at":"2026-11-27 20:13:02","read_only":true,"scan_mode":"folder_drilldown","scanned_paths":["D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码"],"current_folder_path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码","rows_per_col":8,"wallpaper_data_uri":null,"engine_mode":"local_fallback","llm_provider":null,"llm_model":null,"fallback_reason":"当前配置为纯本地模式 (LLM_PROVIDER=local)","total_items":3,"items":[{"id":"item_85cf5f84461d","name":"src","display_name":"src","path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src","source":"custom_dir","extension":"","is_dir":true,"is_hidden":false,"kind":"folder","size_bytes":0,"modified_at":"2026-11-27 17:03:46","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"folder_inspector","success":true,"title":"src","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":null,"folder_stats":{"total_files":1,"total_dirs":0,"direct_children_count":1,"truncated":false,"is_mixed_docs":false,"top_extensions":{".ts":1},"top_children":["📄 index.ts"],"markers":[]},"text_excerpt":"顶层目录:\n📄 index.ts\n\n抽样文件:\nindex.ts","clues":["抽样统计: 1 个文件, 0 个子文件夹","顶层内容: 📄 index.ts","主要文件类型分布: .ts×1"],"error":null}},{"id":"item_006d6b6918e5","name":"package.json","display_name":"package.json","path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\package.json","source":"custom_dir","extension":".json","is_dir":false,"is_hidden":false,"kind":"text_code","size_bytes":42,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":1,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"text_inspector","success":true,"title":"package","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":42,"folder_stats":{},"text_excerpt":"{\"name\": \"desktop-ui\", \"version\": \"1.0.0\"}","clues":["文本/代码文件 (.json)","首行内容: {\"name\": \"desktop-ui\", \"version\": \"1.0.0\"}"],"error":null}},{"id":"item_a7545dd76d10","name":"README.md","display_name":"README.md","path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\README.md","source":"custom_dir","extension":".md","is_dir":false,"is_hidden":false,"kind":"text_code","size_bytes":73,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":2,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"text_inspector","success":true,"title":"README","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":39,"folder_stats":{},"text_excerpt":"# Desktop UI Project\r\n前端源码仓库，包含组件与构建脚本。","clues":["文本/代码文件 (.md)","首行内容: # Desktop UI Project"],"error":null}}],"classifications":{"item_85cf5f84461d":{"item_id":"item_85cf5f84461d","content_type":"代码工程与开发项目文件夹","category":"开发与项目","suggested_zone":"开发与项目/Workspace目录","confidence":0.92,"summary":"内含 1 个文件的软件/代码工程目录，不建议直接堆积在桌面。","reason":"目录扫描发现代码文件或工程标记（代码文件分布）。","tags":["代码项目","文件夹","建议移入Workspace"],"evidence_source":"本地内容解析引擎"},"item_006d6b6918e5":{"item_id":"item_006d6b6918e5","content_type":"未归类代码与脚本 (.json)","category":"代码文件","suggested_zone":"代码文件/待识别源码与脚本","confidence":0.86,"summary":"package.json 为程序源码或配置脚本，暂未识别出所属课程或业务项目。","reason":"扩展名 .json 属于代码文件但缺少明确的业务/学习上下文，已兜底归入独立【代码文件】分区。","tags":["代码文件","待确认用途"],"evidence_source":"本地内容解析引擎"},"item_a7545dd76d10":{"item_id":"item_a7545dd76d10","content_type":"软件开发与工程脚本 (.md)","category":"开发与项目","suggested_zone":"开发与项目/工程源码与配置","confidence":0.89,"summary":"可明确识别为软件工程、接口服务或部署配置用途的代码文件 README.md。","reason":"文件名及源码内容体现明确的 API/服务/配置工程特征，归入【开发与项目】。","tags":["工程开发","代码/配置",".md"],"evidence_source":"本地内容解析引擎"}},"categories":[{"category":"开发与项目","color":"#8B5CF6","description":"IDE 编辑器、运维工具、源码工程与技术项目文件夹","item_ids":["item_85cf5f84461d","item_a7545dd76d10"],"count":2},{"category":"代码文件","color":"#0EA5E9","description":"兜底存放暂时无法明确识别具体用途的编程源码、Stata (.dta/.gph)、SPSS (.sav/.spv) 等代码与统计分析文件","item_ids":["item_006d6b6918e5"],"count":1}],"folder_reports":{},"organization_advice":["文件夹「智能助手前端工程_源码」内部共识别 3 项，涵盖 2 类。","同一文件夹内混有多种类型文件，建议按上方识别结果拆分归档。"],"agent_trace":[{"step_index":1,"phase":"文件夹预识别","action":"preanalyze_folder","detail":"已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码 内部 3 个项目","timestamp":"2026-11-27 20:13:02"}]},"d:\\桌面整理agent\\demo_desktop\\机器学习课程资料":{"report_id":"dir_85f3114958","generated_at":"2026-11-27 20:13:02","read_only":true,"scan_mode":"folder_drilldown","scanned_paths":["D:\\桌面整理agent\\demo_desktop\\机器学习课程资料"],"current_folder_path":"D:\\桌面整理agent\\demo_desktop\\机器学习课程资料","rows_per_col":8,"wallpaper_data_uri":null,"engine_mode":"local_fallback","llm_provider":null,"llm_model":null,"fallback_reason":"当前配置为纯本地模式 (LLM_PROVIDER=local)","total_items":2,"items":[{"id":"item_d982bae80d2c","name":"期末复习题库与论文阅读.pdf","display_name":"期末复习题库与论文阅读.pdf","path":"D:\\桌面整理agent\\demo_desktop\\机器学习课程资料\\期末复习题库与论文阅读.pdf","source":"custom_dir","extension":".pdf","is_dir":false,"is_hidden":false,"kind":"pdf","size_bytes":1086,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"pdf_inspector (pure_python_pdf)","success":true,"title":"机器学习课程复习题","author":"教研组","target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":1,"word_count":null,"folder_stats":{},"text_excerpt":"机器学习期末复习题与实验指导书","clues":["PDF 标题元数据: 机器学习课程复习题","作者: 教研组","页数: 1 页","正文提取成功 (15 字)"],"error":null}},{"id":"item_0b338fec1497","name":"第1章_线性回归讲义.txt","display_name":"第1章_线性回归讲义.txt","path":"D:\\桌面整理agent\\demo_desktop\\机器学习课程资料\\第1章_线性回归讲义.txt","source":"custom_dir","extension":".txt","is_dir":false,"is_hidden":false,"kind":"text_code","size_bytes":60,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":1,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"text_inspector","success":true,"title":"第1章_线性回归讲义","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":20,"folder_stats":{},"text_excerpt":"机器学习课程讲义：梯度下降与损失函数推导","clues":["文本/代码文件 (.txt)","首行内容: 机器学习课程讲义：梯度下降与损失函数推导"],"error":null}}],"classifications":{"item_d982bae80d2c":{"item_id":"item_d982bae80d2c","content_type":"学术论文 / 学习笔记 (PDF)","category":"学习与资料","suggested_zone":"学习与资料/论文与笔记","confidence":0.91,"summary":"识别为课程作业、讲义实验或学术研究用途的 PDF。","reason":"文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。","tags":["论文/学习","知识沉淀",".pdf"],"evidence_source":"本地内容解析引擎"},"item_0b338fec1497":{"item_id":"item_0b338fec1497","content_type":"学术论文 / 学习笔记 (文本/代码)","category":"学习与资料","suggested_zone":"学习与资料/论文与笔记","confidence":0.91,"summary":"识别为课程作业、讲义实验或学术研究用途的 文本/代码。","reason":"文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。","tags":["论文/学习","知识沉淀",".txt"],"evidence_source":"本地内容解析引擎"}},"categories":[{"category":"学习与资料","color":"#F59E0B","description":"学术论文、课程讲义、读书笔记与技术教程资料","item_ids":["item_d982bae80d2c","item_0b338fec1497"],"count":2}],"folder_reports":{},"organization_advice":["文件夹「机器学习课程资料」内部共识别 2 项，涵盖 1 类。"],"agent_trace":[{"step_index":1,"phase":"文件夹预识别","action":"preanalyze_folder","detail":"已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\机器学习课程资料 内部 2 个项目","timestamp":"2026-11-27 20:13:02"}]},"d:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src":{"report_id":"dir_e461bd8381","generated_at":"2026-11-27 20:13:02","read_only":true,"scan_mode":"folder_drilldown","scanned_paths":["D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src"],"current_folder_path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src","rows_per_col":8,"wallpaper_data_uri":null,"engine_mode":"local_fallback","llm_provider":null,"llm_model":null,"fallback_reason":"当前配置为纯本地模式 (LLM_PROVIDER=local)","total_items":1,"items":[{"id":"item_32a129cdc051","name":"index.ts","display_name":"index.ts","path":"D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src\\index.ts","source":"custom_dir","extension":".ts","is_dir":false,"is_hidden":false,"kind":"text_code","size_bytes":33,"modified_at":"2026-11-27 17:32:53","created_at":"2026-11-27 17:03:46","icon_data_uri":null,"position":{"col":0,"row":0,"x":null,"y":null,"from_windows_layout":false},"inspection":{"inspector_name":"text_inspector","success":true,"title":"index","author":null,"target_path":null,"target_args":null,"target_url":null,"app_company":null,"app_product":null,"app_description":null,"page_count":null,"word_count":31,"folder_stats":{},"text_excerpt":"export const version = '1.0.0';","clues":["文本/代码文件 (.ts)","首行内容: export const version = '1.0.0';"],"error":null}}],"classifications":{"item_32a129cdc051":{"item_id":"item_32a129cdc051","content_type":"未归类代码与脚本 (.ts)","category":"代码文件","suggested_zone":"代码文件/待识别源码与脚本","confidence":0.86,"summary":"index.ts 为程序源码或配置脚本，暂未识别出所属课程或业务项目。","reason":"扩展名 .ts 属于代码文件但缺少明确的业务/学习上下文，已兜底归入独立【代码文件】分区。","tags":["代码文件","待确认用途"],"evidence_source":"本地内容解析引擎"}},"categories":[{"category":"代码文件","color":"#0EA5E9","description":"兜底存放暂时无法明确识别具体用途的编程源码、Stata (.dta/.gph)、SPSS (.sav/.spv) 等代码与统计分析文件","item_ids":["item_32a129cdc051"],"count":1}],"folder_reports":{},"organization_advice":["文件夹「src」内部共识别 1 项，涵盖 1 类。"],"agent_trace":[{"step_index":1,"phase":"文件夹预识别","action":"preanalyze_folder","detail":"已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src 内部 1 个项目","timestamp":"2026-11-27 20:13:02"}]}},"organization_advice":["检测到 4 个安装包/压缩包或临时截图，建议优先安装后删除安装包并将截图移入图片归档目录。","桌面上散落了 5 项工作文档与财务票据，建议在文档盘建立「工作文档」与「财务票据」分级目录，桌面仅保留本周活跃文件。","代码工程文件夹建议统一迁入非桌面 Workspace 目录（如 D:\\Projects），桌面仅保留 IDE 与常用工具快捷方式。","建议采用「桌面左侧固定高频软件、右侧/分区盒子收纳近期项目文档」的双区视觉布局。","当前为第一版只读可视化模拟模式：所有分类与分区建议均不修改真实桌面上的任何文件。"],"agent_trace":[{"step_index":1,"phase":"扫描阶段","action":"scan_desktop","detail":"启动只读桌面扫描 (模式=custom_dir)","timestamp":"2026-11-27 20:13:01"},{"step_index":2,"phase":"扫描阶段","action":"scan_complete","detail":"共发现 18 个桌面项目，扫描路径: D:\\桌面整理agent\\demo_desktop","timestamp":"2026-11-27 20:13:01"},{"step_index":3,"phase":"内容解析阶段","action":"inspect_folder","detail":"已解析 (1/18): 临时截图与未整理杂项 -> folder_inspector","timestamp":"2026-11-27 20:13:01"},{"step_index":4,"phase":"内容解析阶段","action":"inspect_folder","detail":"已解析 (3/18): 智能助手前端工程_源码 -> folder_inspector","timestamp":"2026-11-27 20:13:01"},{"step_index":5,"phase":"内容解析阶段","action":"inspect_word","detail":"已解析 (6/18): 2026Q4产品研发周报_第12周.docx -> word_docx_inspector","timestamp":"2026-11-27 20:13:01"},{"step_index":6,"phase":"内容解析阶段","action":"inspect_software_shortcut","detail":"已解析 (9/18): Figma 设计工具 -> shortcut_lnk_inspector","timestamp":"2026-11-27 20:13:01"},{"step_index":7,"phase":"内容解析阶段","action":"inspect_web_shortcut","detail":"已解析 (12/18): Steam -> shortcut_url_inspector","timestamp":"2026-11-27 20:13:02"},{"step_index":8,"phase":"内容解析阶段","action":"inspect_software_shortcut","detail":"已解析 (15/18): 微信 WeChat -> shortcut_lnk_inspector","timestamp":"2026-11-27 20:13:02"},{"step_index":9,"phase":"内容解析阶段","action":"inspect_archive","detail":"已解析 (18/18): 设计素材备份包.zip -> archive_inspector","timestamp":"2026-11-27 20:13:02"},{"step_index":10,"phase":"文件夹预识别","action":"preanalyze_folders","detail":"已预扫描 5 个文件夹，共提取 11 个内部文件特征","timestamp":"2026-11-27 20:13:02"},{"step_index":11,"phase":"本地识别阶段","action":"local_classifier","detail":"当前配置为纯本地模式 (LLM_PROVIDER=local)","timestamp":"2026-11-27 20:13:02"},{"step_index":12,"phase":"汇总阶段","action":"build_report","detail":"已全部识别完成（含 5 个文件夹内部），共 8 个建议分区","timestamp":"2026-11-27 20:13:02"}]};window.__STANDALONE_FOLDERS__ = {"d:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项": {"report_id": "dir_208c55e8d6", "generated_at": "2026-11-27 20:13:02", "read_only": true, "scan_mode": "folder_drilldown", "scanned_paths": ["D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项"], "current_folder_path": "D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项", "rows_per_col": 8, "wallpaper_data_uri": null, "engine_mode": "local_fallback", "llm_provider": null, "llm_model": null, "fallback_reason": "当前配置为纯本地模式 (LLM_PROVIDER=local)", "total_items": 2, "items": [{"id": "item_514ddd5d1d59", "name": "会议白板记录.txt", "display_name": "会议白板记录.txt", "path": "D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项\\会议白板记录.txt", "source": "custom_dir", "extension": ".txt", "is_dir": false, "is_hidden": false, "kind": "text_code", "size_bytes": 42, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 0, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "text_inspector", "success": true, "title": "会议白板记录", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": 14, "folder_stats": {}, "text_excerpt": "临时备忘录：待清理桌面旧资料", "clues": ["文本/代码文件 (.txt)", "首行内容: 临时备忘录：待清理桌面旧资料"], "error": null}}, {"id": "item_67db04cb674b", "name": "旧版安装包.zip", "display_name": "旧版安装包.zip", "path": "D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项\\旧版安装包.zip", "source": "custom_dir", "extension": ".zip", "is_dir": false, "is_hidden": false, "kind": "archive", "size_bytes": 22, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 1, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "archive_inspector", "success": true, "title": "旧版安装包.zip", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": null, "folder_stats": {}, "text_excerpt": "压缩包内文件预览:\n", "clues": ["压缩归档文件 (.zip)", "内含 0 个条目"], "error": null}}], "classifications": {"item_514ddd5d1d59": {"item_id": "item_514ddd5d1d59", "content_type": "通用办公文档 (文本/代码)", "category": "工作文档", "suggested_zone": "工作文档/待细分文档", "confidence": 0.78, "summary": "会议白板记录.txt 为桌面上的 文本/代码 格式文档。", "reason": "依据文档格式及提取到的文本摘要归类为工作文档。", "tags": ["文本/代码", "办公文档"], "evidence_source": "本地内容解析引擎"}, "item_67db04cb674b": {"item_id": "item_67db04cb674b", "content_type": "压缩归档包", "category": "临时与安装包", "suggested_zone": "临时归档/压缩包整理", "confidence": 0.89, "summary": "压缩归档文件 旧版安装包.zip，建议解压归位后清理原压缩包。", "reason": "文件格式为压缩包，通常属于中转分发或待归档资源。", "tags": ["压缩包", "待整理"], "evidence_source": "本地内容解析引擎"}}, "categories": [{"category": "工作文档", "color": "#06B6D4", "description": "合同协议、工作周报、方案规划、演示文稿与业务表格", "item_ids": ["item_514ddd5d1d59"], "count": 1}, {"category": "临时与安装包", "color": "#F97316", "description": "软件安装包、压缩归档包与桌面临时待整理杂物", "item_ids": ["item_67db04cb674b"], "count": 1}], "folder_reports": {}, "organization_advice": ["文件夹「临时截图与未整理杂项」内部共识别 2 项，涵盖 2 类。", "同一文件夹内混有多种类型文件，建议按上方识别结果拆分归档。"], "agent_trace": [{"step_index": 1, "phase": "文件夹预识别", "action": "preanalyze_folder", "detail": "已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\临时截图与未整理杂项 内部 2 个项目", "timestamp": "2026-11-27 20:13:02"}]}, "d:\\桌面整理agent\\demo_desktop\\打印版": {"report_id": "dir_00adf7ef6f", "generated_at": "2026-11-27 20:13:02", "read_only": true, "scan_mode": "folder_drilldown", "scanned_paths": ["D:\\桌面整理agent\\demo_desktop\\打印版"], "current_folder_path": "D:\\桌面整理agent\\demo_desktop\\打印版", "rows_per_col": 8, "wallpaper_data_uri": null, "engine_mode": "local_fallback", "llm_provider": null, "llm_model": null, "fallback_reason": "当前配置为纯本地模式 (LLM_PROVIDER=local)", "total_items": 3, "items": [{"id": "item_7645423f5eb0", "name": "出差发票报销.pdf", "display_name": "出差发票报销.pdf", "path": "D:\\桌面整理agent\\demo_desktop\\打印版\\出差发票报销.pdf", "source": "custom_dir", "extension": ".pdf", "is_dir": false, "is_hidden": false, "kind": "pdf", "size_bytes": 1127, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:32:53", "icon_data_uri": null, "position": {"col": 0, "row": 0, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "pdf_inspector (pure_python_pdf)", "success": true, "title": "差旅电子发票", "author": "财务", "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": 1, "word_count": null, "folder_stats": {}, "text_excerpt": "增值税电子发票 价税合计金额 1200 元 差旅报销", "clues": ["PDF 标题元数据: 差旅电子发票", "作者: 财务", "页数: 1 页", "正文提取成功 (26 字)"], "error": null}}, {"id": "item_b53814aea4ee", "name": "房屋租赁合同.pdf", "display_name": "房屋租赁合同.pdf", "path": "D:\\桌面整理agent\\demo_desktop\\打印版\\房屋租赁合同.pdf", "source": "custom_dir", "extension": ".pdf", "is_dir": false, "is_hidden": false, "kind": "pdf", "size_bytes": 1114, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:32:53", "icon_data_uri": null, "position": {"col": 0, "row": 1, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "pdf_inspector (pure_python_pdf)", "success": true, "title": "房屋租赁协议", "author": "行政部", "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": 1, "word_count": null, "folder_stats": {}, "text_excerpt": "甲方与乙方签署房屋租赁合同及违约责任条款", "clues": ["PDF 标题元数据: 房屋租赁协议", "作者: 行政部", "页数: 1 页", "正文提取成功 (20 字)"], "error": null}}, {"id": "item_a27ca5397e56", "name": "计量经济学复习讲义.pdf", "display_name": "计量经济学复习讲义.pdf", "path": "D:\\桌面整理agent\\demo_desktop\\打印版\\计量经济学复习讲义.pdf", "source": "custom_dir", "extension": ".pdf", "is_dir": false, "is_hidden": false, "kind": "pdf", "size_bytes": 1120, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:32:53", "icon_data_uri": null, "position": {"col": 0, "row": 2, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "pdf_inspector (pure_python_pdf)", "success": true, "title": "时间序列与计量经济学讲义", "author": "课程资料", "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": 1, "word_count": null, "folder_stats": {}, "text_excerpt": "金融计量课程讲义与回归模型论文摘要", "clues": ["PDF 标题元数据: 时间序列与计量经济学讲义", "作者: 课程资料", "页数: 1 页", "正文提取成功 (17 字)"], "error": null}}], "classifications": {"item_7645423f5eb0": {"item_id": "item_7645423f5eb0", "content_type": "财务票据 / 财务分析 (PDF)", "category": "财务与票据", "suggested_zone": "财务与票据/报销与预算", "confidence": 0.92, "summary": "识别为财务报销、发票或预算分析类 PDF。", "reason": "文件名或正文提取到发票、报销、预算或金额等明确财务关键词。", "tags": ["财务", "票据/预算", ".pdf"], "evidence_source": "本地内容解析引擎"}, "item_b53814aea4ee": {"item_id": "item_b53814aea4ee", "content_type": "合同与法务协议 (PDF)", "category": "工作文档", "suggested_zone": "工作文档/合同与法务", "confidence": 0.94, "summary": "包含甲乙方权利义务或签约条款的正式协议 PDF 文档。", "reason": "提取文本包含合同/协议/甲乙方/条款等法律商务特征。", "tags": ["合同协议", "商务法务", "PDF"], "evidence_source": "本地内容解析引擎"}, "item_a27ca5397e56": {"item_id": "item_a27ca5397e56", "content_type": "学术论文 / 学习笔记 (PDF)", "category": "学习与资料", "suggested_zone": "学习与资料/论文与笔记", "confidence": 0.91, "summary": "识别为课程作业、讲义实验或学术研究用途的 PDF。", "reason": "文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。", "tags": ["论文/学习", "知识沉淀", ".pdf"], "evidence_source": "本地内容解析引擎"}}, "categories": [{"category": "工作文档", "color": "#06B6D4", "description": "合同协议、工作周报、方案规划、演示文稿与业务表格", "item_ids": ["item_b53814aea4ee"], "count": 1}, {"category": "学习与资料", "color": "#F59E0B", "description": "学术论文、课程讲义、读书笔记与技术教程资料", "item_ids": ["item_a27ca5397e56"], "count": 1}, {"category": "财务与票据", "color": "#10B981", "description": "发票报销、预算明细、采购账单与税务档案", "item_ids": ["item_7645423f5eb0"], "count": 1}], "folder_reports": {}, "organization_advice": ["文件夹「打印版」内部共识别 3 项，涵盖 3 类。", "同一文件夹内混有多种类型文件，建议按上方识别结果拆分归档。"], "agent_trace": [{"step_index": 1, "phase": "文件夹预识别", "action": "preanalyze_folder", "detail": "已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\打印版 内部 3 个项目", "timestamp": "2026-11-27 20:13:02"}]}, "d:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码": {"report_id": "dir_b80342e8c3", "generated_at": "2026-11-27 20:13:02", "read_only": true, "scan_mode": "folder_drilldown", "scanned_paths": ["D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码"], "current_folder_path": "D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码", "rows_per_col": 8, "wallpaper_data_uri": null, "engine_mode": "local_fallback", "llm_provider": null, "llm_model": null, "fallback_reason": "当前配置为纯本地模式 (LLM_PROVIDER=local)", "total_items": 3, "items": [{"id": "item_85cf5f84461d", "name": "src", "display_name": "src", "path": "D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src", "source": "custom_dir", "extension": "", "is_dir": true, "is_hidden": false, "kind": "folder", "size_bytes": 0, "modified_at": "2026-11-27 17:03:46", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 0, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "folder_inspector", "success": true, "title": "src", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": null, "folder_stats": {"total_files": 1, "total_dirs": 0, "direct_children_count": 1, "truncated": false, "is_mixed_docs": false, "top_extensions": {".ts": 1}, "top_children": ["📄 index.ts"], "markers": []}, "text_excerpt": "顶层目录:\n📄 index.ts\n\n抽样文件:\nindex.ts", "clues": ["抽样统计: 1 个文件, 0 个子文件夹", "顶层内容: 📄 index.ts", "主要文件类型分布: .ts×1"], "error": null}}, {"id": "item_006d6b6918e5", "name": "package.json", "display_name": "package.json", "path": "D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\package.json", "source": "custom_dir", "extension": ".json", "is_dir": false, "is_hidden": false, "kind": "text_code", "size_bytes": 42, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 1, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "text_inspector", "success": true, "title": "package", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": 42, "folder_stats": {}, "text_excerpt": "{\"name\": \"desktop-ui\", \"version\": \"1.0.0\"}", "clues": ["文本/代码文件 (.json)", "首行内容: {\"name\": \"desktop-ui\", \"version\": \"1.0.0\"}"], "error": null}}, {"id": "item_a7545dd76d10", "name": "README.md", "display_name": "README.md", "path": "D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\README.md", "source": "custom_dir", "extension": ".md", "is_dir": false, "is_hidden": false, "kind": "text_code", "size_bytes": 73, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 2, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "text_inspector", "success": true, "title": "README", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": 39, "folder_stats": {}, "text_excerpt": "# Desktop UI Project\r\n前端源码仓库，包含组件与构建脚本。", "clues": ["文本/代码文件 (.md)", "首行内容: # Desktop UI Project"], "error": null}}], "classifications": {"item_85cf5f84461d": {"item_id": "item_85cf5f84461d", "content_type": "代码工程与开发项目文件夹", "category": "开发与项目", "suggested_zone": "开发与项目/Workspace目录", "confidence": 0.92, "summary": "内含 1 个文件的软件/代码工程目录，不建议直接堆积在桌面。", "reason": "目录扫描发现代码文件或工程标记（代码文件分布）。", "tags": ["代码项目", "文件夹", "建议移入Workspace"], "evidence_source": "本地内容解析引擎"}, "item_006d6b6918e5": {"item_id": "item_006d6b6918e5", "content_type": "未归类代码与脚本 (.json)", "category": "代码文件", "suggested_zone": "代码文件/待识别源码与脚本", "confidence": 0.86, "summary": "package.json 为程序源码或配置脚本，暂未识别出所属课程或业务项目。", "reason": "扩展名 .json 属于代码文件但缺少明确的业务/学习上下文，已兜底归入独立【代码文件】分区。", "tags": ["代码文件", "待确认用途"], "evidence_source": "本地内容解析引擎"}, "item_a7545dd76d10": {"item_id": "item_a7545dd76d10", "content_type": "软件开发与工程脚本 (.md)", "category": "开发与项目", "suggested_zone": "开发与项目/工程源码与配置", "confidence": 0.89, "summary": "可明确识别为软件工程、接口服务或部署配置用途的代码文件 README.md。", "reason": "文件名及源码内容体现明确的 API/服务/配置工程特征，归入【开发与项目】。", "tags": ["工程开发", "代码/配置", ".md"], "evidence_source": "本地内容解析引擎"}}, "categories": [{"category": "开发与项目", "color": "#8B5CF6", "description": "IDE 编辑器、运维工具、源码工程与技术项目文件夹", "item_ids": ["item_85cf5f84461d", "item_a7545dd76d10"], "count": 2}, {"category": "代码文件", "color": "#0EA5E9", "description": "兜底存放暂时无法明确识别具体用途的编程源码、Stata (.dta/.gph)、SPSS (.sav/.spv) 等代码与统计分析文件", "item_ids": ["item_006d6b6918e5"], "count": 1}], "folder_reports": {}, "organization_advice": ["文件夹「智能助手前端工程_源码」内部共识别 3 项，涵盖 2 类。", "同一文件夹内混有多种类型文件，建议按上方识别结果拆分归档。"], "agent_trace": [{"step_index": 1, "phase": "文件夹预识别", "action": "preanalyze_folder", "detail": "已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码 内部 3 个项目", "timestamp": "2026-11-27 20:13:02"}]}, "d:\\桌面整理agent\\demo_desktop\\机器学习课程资料": {"report_id": "dir_85f3114958", "generated_at": "2026-11-27 20:13:02", "read_only": true, "scan_mode": "folder_drilldown", "scanned_paths": ["D:\\桌面整理agent\\demo_desktop\\机器学习课程资料"], "current_folder_path": "D:\\桌面整理agent\\demo_desktop\\机器学习课程资料", "rows_per_col": 8, "wallpaper_data_uri": null, "engine_mode": "local_fallback", "llm_provider": null, "llm_model": null, "fallback_reason": "当前配置为纯本地模式 (LLM_PROVIDER=local)", "total_items": 2, "items": [{"id": "item_d982bae80d2c", "name": "期末复习题库与论文阅读.pdf", "display_name": "期末复习题库与论文阅读.pdf", "path": "D:\\桌面整理agent\\demo_desktop\\机器学习课程资料\\期末复习题库与论文阅读.pdf", "source": "custom_dir", "extension": ".pdf", "is_dir": false, "is_hidden": false, "kind": "pdf", "size_bytes": 1086, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 0, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "pdf_inspector (pure_python_pdf)", "success": true, "title": "机器学习课程复习题", "author": "教研组", "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": 1, "word_count": null, "folder_stats": {}, "text_excerpt": "机器学习期末复习题与实验指导书", "clues": ["PDF 标题元数据: 机器学习课程复习题", "作者: 教研组", "页数: 1 页", "正文提取成功 (15 字)"], "error": null}}, {"id": "item_0b338fec1497", "name": "第1章_线性回归讲义.txt", "display_name": "第1章_线性回归讲义.txt", "path": "D:\\桌面整理agent\\demo_desktop\\机器学习课程资料\\第1章_线性回归讲义.txt", "source": "custom_dir", "extension": ".txt", "is_dir": false, "is_hidden": false, "kind": "text_code", "size_bytes": 60, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 1, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "text_inspector", "success": true, "title": "第1章_线性回归讲义", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": 20, "folder_stats": {}, "text_excerpt": "机器学习课程讲义：梯度下降与损失函数推导", "clues": ["文本/代码文件 (.txt)", "首行内容: 机器学习课程讲义：梯度下降与损失函数推导"], "error": null}}], "classifications": {"item_d982bae80d2c": {"item_id": "item_d982bae80d2c", "content_type": "学术论文 / 学习笔记 (PDF)", "category": "学习与资料", "suggested_zone": "学习与资料/论文与笔记", "confidence": 0.91, "summary": "识别为课程作业、讲义实验或学术研究用途的 PDF。", "reason": "文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。", "tags": ["论文/学习", "知识沉淀", ".pdf"], "evidence_source": "本地内容解析引擎"}, "item_0b338fec1497": {"item_id": "item_0b338fec1497", "content_type": "学术论文 / 学习笔记 (文本/代码)", "category": "学习与资料", "suggested_zone": "学习与资料/论文与笔记", "confidence": 0.91, "summary": "识别为课程作业、讲义实验或学术研究用途的 文本/代码。", "reason": "文件名或源码/正文包含作业、讲义、论文或学术实验关键词，按用途归入【学习与资料】。", "tags": ["论文/学习", "知识沉淀", ".txt"], "evidence_source": "本地内容解析引擎"}}, "categories": [{"category": "学习与资料", "color": "#F59E0B", "description": "学术论文、课程讲义、读书笔记与技术教程资料", "item_ids": ["item_d982bae80d2c", "item_0b338fec1497"], "count": 2}], "folder_reports": {}, "organization_advice": ["文件夹「机器学习课程资料」内部共识别 2 项，涵盖 1 类。"], "agent_trace": [{"step_index": 1, "phase": "文件夹预识别", "action": "preanalyze_folder", "detail": "已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\机器学习课程资料 内部 2 个项目", "timestamp": "2026-11-27 20:13:02"}]}, "d:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src": {"report_id": "dir_e461bd8381", "generated_at": "2026-11-27 20:13:02", "read_only": true, "scan_mode": "folder_drilldown", "scanned_paths": ["D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src"], "current_folder_path": "D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src", "rows_per_col": 8, "wallpaper_data_uri": null, "engine_mode": "local_fallback", "llm_provider": null, "llm_model": null, "fallback_reason": "当前配置为纯本地模式 (LLM_PROVIDER=local)", "total_items": 1, "items": [{"id": "item_32a129cdc051", "name": "index.ts", "display_name": "index.ts", "path": "D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src\\index.ts", "source": "custom_dir", "extension": ".ts", "is_dir": false, "is_hidden": false, "kind": "text_code", "size_bytes": 33, "modified_at": "2026-11-27 17:32:53", "created_at": "2026-11-27 17:03:46", "icon_data_uri": null, "position": {"col": 0, "row": 0, "x": null, "y": null, "from_windows_layout": false}, "inspection": {"inspector_name": "text_inspector", "success": true, "title": "index", "author": null, "target_path": null, "target_args": null, "target_url": null, "app_company": null, "app_product": null, "app_description": null, "page_count": null, "word_count": 31, "folder_stats": {}, "text_excerpt": "export const version = '1.0.0';", "clues": ["文本/代码文件 (.ts)", "首行内容: export const version = '1.0.0';"], "error": null}}], "classifications": {"item_32a129cdc051": {"item_id": "item_32a129cdc051", "content_type": "未归类代码与脚本 (.ts)", "category": "代码文件", "suggested_zone": "代码文件/待识别源码与脚本", "confidence": 0.86, "summary": "index.ts 为程序源码或配置脚本，暂未识别出所属课程或业务项目。", "reason": "扩展名 .ts 属于代码文件但缺少明确的业务/学习上下文，已兜底归入独立【代码文件】分区。", "tags": ["代码文件", "待确认用途"], "evidence_source": "本地内容解析引擎"}}, "categories": [{"category": "代码文件", "color": "#0EA5E9", "description": "兜底存放暂时无法明确识别具体用途的编程源码、Stata (.dta/.gph)、SPSS (.sav/.spv) 等代码与统计分析文件", "item_ids": ["item_32a129cdc051"], "count": 1}], "folder_reports": {}, "organization_advice": ["文件夹「src」内部共识别 1 项，涵盖 1 类。"], "agent_trace": [{"step_index": 1, "phase": "文件夹预识别", "action": "preanalyze_folder", "detail": "已在初始扫描阶段提前识别文件夹 D:\\桌面整理agent\\demo_desktop\\智能助手前端工程_源码\\src 内部 1 个项目", "timestamp": "2026-11-27 20:13:02"}]}};</script>
+  <script>
+/* DesktopLens Agent v2 — Simulated Desktop + Safe Dry-Run Plan + Conservation & Rollback UI */
+
+(function () {
+  "use strict";
+
+  const CATEGORY_COLORS = {
+    "软件与常用工具": "#3B82F6",
+    "代码文件": "#0EA5E9",
+    "开发与项目": "#8B5CF6",
+    "工作文档": "#06B6D4",
+    "学习与资料": "#F59E0B",
+    "财务与票据": "#10B981",
+    "媒体与设计": "#EC4899",
+    "生活与娱乐": "#6366F1",
+    "临时与安装包": "#F97316",
+  };
+
+  const CATEGORY_OPTIONS = Object.keys(CATEGORY_COLORS);
+  const ACTION_LABELS = {
+    keep: "保留原位",
+    move: "安全移入分类",
+    move_folder: "整目录迁入",
+    split_folder: "拆分内部文件",
+    quarantine: "移入待确认区",
+  };
+  const ACTION_BADGES = {
+    keep: "保留",
+    move: "归档",
+    move_folder: "整移",
+    split_folder: "拆分",
+    quarantine: "暂存",
+  };
+
+  const THEMES = ["theme-graphite", "theme-ink", "theme-daylight"];
+  let themeIndex = 0;
+  let useRealWallpaper = true;
+
+  let rootReport = null;
+  let currentPlan = null;
+  let latestTx = null;
+  let transactions = [];
+  let actionOverrides = {};
+  let categoryOverrides = {};
+  let navigationStack = [];
+  let selectedItemId = null;
+  let activeCategory = "ALL";
+  let searchQuery = "";
+  let defaultArchiveRoot = "";
+  const isStandalone = Boolean(window.__STANDALONE_REPORT__);
+  const standaloneFolders = window.__STANDALONE_FOLDERS__ || {};
+
+  // DOM refs
+  const scanModeSelect = document.getElementById("scanModeSelect");
+  const customPathGroup = document.getElementById("customPathGroup");
+  const customPathInput = document.getElementById("customPathInput");
+  const btnScan = document.getElementById("btnScan");
+  const btnBuildPlan = document.getElementById("btnBuildPlan");
+  const btnExportHtml = document.getElementById("btnExportHtml");
+  const btnConfig = document.getElementById("btnConfig");
+  const engineStatusPill = document.getElementById("engineStatusPill");
+  const searchInput = document.getElementById("searchInput");
+  const chkShowBadges = document.getElementById("chkShowBadges");
+  const statEngine = document.getElementById("statEngine");
+  const statCount = document.getElementById("statCount");
+  const btnToggleTheme = document.getElementById("btnToggleTheme");
+
+  const progressBanner = document.getElementById("progressBanner");
+  const progressText = document.getElementById("progressText");
+  const progressFill = document.getElementById("progressFill");
+  const fallbackBanner = document.getElementById("fallbackBanner");
+
+  const desktopStage = document.getElementById("desktopStage");
+  const folderNav = document.getElementById("folderNav");
+  const btnFolderBack = document.getElementById("btnFolderBack");
+  const folderBreadcrumbs = document.getElementById("folderBreadcrumbs");
+  const folderNavHint = document.getElementById("folderNavHint");
+  const desktopEmpty = document.getElementById("desktopEmpty");
+  const desktopGrid = document.getElementById("desktopGrid");
+
+  const planTabBadge = document.getElementById("planTabBadge");
+  const txTabBadge = document.getElementById("txTabBadge");
+  const planArchiveRoot = document.getElementById("planArchiveRoot");
+  const btnRefreshPlan = document.getElementById("btnRefreshPlan");
+  const btnExecutePlan = document.getElementById("btnExecutePlan");
+  const conservationBanner = document.getElementById("conservationBanner");
+  const conservationInfo = document.getElementById("conservationInfo");
+  const btnQuickRollback = document.getElementById("btnQuickRollback");
+  const planEmpty = document.getElementById("planEmpty");
+  const planTableWrap = document.getElementById("planTableWrap");
+  const planTbody = document.getElementById("planTbody");
+  const chkSelectAllOps = document.getElementById("chkSelectAllOps");
+
+  const zonesGrid = document.getElementById("zonesGrid");
+  const zonesAdviceInline = document.getElementById("zonesAdviceInline");
+  const txList = document.getElementById("txList");
+  const btnRefreshTx = document.getElementById("btnRefreshTx");
+  const inventoryTbody = document.getElementById("inventoryTbody");
+  const tableCountHint = document.getElementById("tableCountHint");
+
+  const drawerEmpty = document.getElementById("drawerEmpty");
+  const drawerContent = document.getElementById("drawerContent");
+  const categoryFilters = document.getElementById("categoryFilters");
+  const taskbarScanInfo = document.getElementById("taskbarScanInfo");
+  const toastStack = document.getElementById("toastStack");
+
+  const confirmModal = document.getElementById("confirmExecuteModal");
+  const confirmSummary = document.getElementById("confirmSummary");
+  const btnCloseConfirm = document.getElementById("btnCloseConfirm");
+  const btnCancelConfirm = document.getElementById("btnCancelConfirm");
+  const btnConfirmExecute = document.getElementById("btnConfirmExecute");
+
+  const configModal = document.getElementById("configModal");
+  const btnCloseConfig = document.getElementById("btnCloseConfig");
+  const btnCancelConfig = document.getElementById("btnCancelConfig");
+  const configForm = document.getElementById("configForm");
+  const configMsg = document.getElementById("configMsg");
+
+  function toast(msg, kind = "info") {
+    const el = document.createElement("div");
+    el.className = `toast ${kind}`;
+    el.textContent = msg;
+    toastStack.appendChild(el);
+    setTimeout(() => el.remove(), 3800);
+  }
+
+  function setWorkflowStep(stepNum) {
+    document.querySelectorAll(".wf-step").forEach((el) => {
+      const n = Number(el.dataset.step);
+      el.classList.toggle("active", n === stepNum);
+      el.classList.toggle("done", n < stepNum);
+    });
+  }
+
+  function switchTab(viewName) {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
+    document.getElementById("viewDesktop").classList.toggle("active", viewName === "desktop");
+    document.getElementById("viewPlan").classList.toggle("active", viewName === "plan");
+    document.getElementById("viewZones").classList.toggle("active", viewName === "zones");
+    document.getElementById("viewHistory").classList.toggle("active", viewName === "history");
+  }
+
+  function getActiveReport() {
+    if (navigationStack.length > 0) {
+      return navigationStack[navigationStack.length - 1].report;
+    }
+    return rootReport;
+  }
+
+  function escHtml(text) {
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getCategoryColor(cat) {
+    return CATEGORY_COLORS[cat] || "#64748B";
+  }
+
+  function getSvgIcon(kind) {
+    const shortcutArrow = `<rect x="2" y="29" width="13" height="13" rx="2" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/><path d="M5 39l6-6m0 0H6m5 0v5" stroke="#2563EB" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    const icons = {
+      folder: `<svg viewBox="0 0 48 48" width="42" height="42"><path fill="#F59E0B" d="M5 12c0-2.2 1.8-4 4-4h10l4 4h16c2.2 0 4 1.8 4 4v21c0 2.2-1.8 4-4 4H9c-2.2 0-4-1.8-4-4V12z"/><path fill="#FDE047" d="M5 16h38v21c0 2.2-1.8 4-4 4H9c-2.2 0-4-1.8-4-4V16z"/></svg>`,
+      pdf: `<svg viewBox="0 0 48 48" width="42" height="42"><path fill="#DC2626" d="M10 6h20l10 10v24c0 2.2-1.8 4-4 4H10c-2.2 0-4-1.8-4-4V10c0-2.2 1.8-4 4-4z"/><path fill="#FCA5A5" d="M30 6v10h10z"/><text x="23" y="34" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="sans-serif">PDF</text></svg>`,
+      word: `<svg viewBox="0 0 48 48" width="42" height="42"><path fill="#2563EB" d="M10 6h20l10 10v24c0 2.2-1.8 4-4 4H10c-2.2 0-4-1.8-4-4V10c0-2.2 1.8-4 4-4z"/><path fill="#93C5FD" d="M30 6v10h10z"/><text x="23" y="34" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="sans-serif">W</text></svg>`,
+      spreadsheet: `<svg viewBox="0 0 48 48" width="42" height="42"><path fill="#059669" d="M10 6h20l10 10v24c0 2.2-1.8 4-4 4H10c-2.2 0-4-1.8-4-4V10c0-2.2 1.8-4 4-4z"/><path fill="#6EE7B7" d="M30 6v10h10z"/><text x="23" y="34" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="sans-serif">X</text></svg>`,
+      presentation: `<svg viewBox="0 0 48 48" width="42" height="42"><path fill="#EA580C" d="M10 6h20l10 10v24c0 2.2-1.8 4-4 4H10c-2.2 0-4-1.8-4-4V10c0-2.2 1.8-4 4-4z"/><path fill="#FDBA74" d="M30 6v10h10z"/><text x="23" y="34" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="sans-serif">P</text></svg>`,
+      software_shortcut: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="7" y="6" width="35" height="35" rx="9" fill="#2563EB"/><path fill="#fff" d="M16 16h17v4H16zm0 7h11v4H16z" opacity="0.92"/>${shortcutArrow}</svg>`,
+      web_shortcut: `<svg viewBox="0 0 48 48" width="42" height="42"><circle cx="25" cy="23" r="16" fill="#0EA5E9"/><ellipse cx="25" cy="23" rx="7" ry="16" fill="none" stroke="#E0F2FE" stroke-width="2"/><path d="M9 23h32M12 15h26M12 31h26" stroke="#E0F2FE" stroke-width="2" fill="none"/>${shortcutArrow}</svg>`,
+      executable: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="7" y="8" width="34" height="32" rx="7" fill="#6366F1"/><path fill="#E0E7FF" d="M14 15h20v4H14zm4 9h12l-6 9z"/></svg>`,
+      image: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="6" y="9" width="36" height="30" rx="5" fill="#EC4899"/><circle cx="17" cy="19" r="3.5" fill="#FDE68A"/><path fill="#FDF2F8" d="M10 35l9-10 6 6 5-5 8 9z"/></svg>`,
+      archive: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="8" y="8" width="32" height="32" rx="6" fill="#D97706"/><path fill="#FEF3C7" d="M21 8h6v20h-6z"/><rect x="19" y="24" width="10" height="7" rx="2" fill="#FFFBEB"/></svg>`,
+      text_code: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="8" y="6" width="32" height="36" rx="5" fill="#475569"/><path stroke="#38BDF8" stroke-width="2.5" fill="none" stroke-linecap="round" d="M18 20l-4 4 4 4M30 20l4 4-4 4M26 18l-4 12"/></svg>`,
+      media: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="6" y="9" width="36" height="30" rx="6" fill="#8B5CF6"/><path fill="#fff" d="M20 17l13 7-13 7z"/></svg>`,
+      system_shell: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="11" y="13" width="26" height="29" rx="4" fill="#CBD5E1"/><rect x="9" y="9" width="30" height="6" rx="2" fill="#94A3B8"/><path d="M18 22l4 5-4 5m12-10l-4 5 4 5" stroke="#2563EB" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+      uwp_app: `<svg viewBox="0 0 48 48" width="42" height="42"><rect x="7" y="6" width="35" height="35" rx="9" fill="#10B981"/><path d="M19 16a6 6 0 0 1 12 0" stroke="#fff" stroke-width="2.5" fill="none"/>${shortcutArrow}</svg>`,
+    };
+    return icons[kind] || `<svg viewBox="0 0 48 48" width="42" height="42"><path fill="#64748B" d="M10 6h20l10 10v24c0 2.2-1.8 4-4 4H10c-2.2 0-4-1.8-4-4V10c0-2.2 1.8-4 4-4z"/></svg>`;
+  }
+
+  function renderIconHtml(item) {
+    return item.icon_data_uri ? `<img src="${item.icon_data_uri}" alt="" />` : getSvgIcon(item.kind);
+  }
+
+  function itemMatchesFilter(item, cls) {
+    if (!searchQuery) return true;
+    const hay = [item.name, item.display_name, cls?.content_type, cls?.category, cls?.summary].join(" ").toLowerCase();
+    return hay.includes(searchQuery);
+  }
+
+  function shortenTypeLabel(contentType, kind) {
+    if (!contentType) return kind;
+    return contentType.replace(/（.*?）/g, "").replace(/\(.*?\)/g, "").trim().slice(0, 10);
+  }
+
+  async function openFolder(item) {
+    if (!item || !item.is_dir) return;
+    const key = item.path.toLowerCase();
+    const preloadedMap = rootReport?.folder_reports || {};
+    const preloaded = preloadedMap[key] || preloadedMap[item.path] || standaloneFolders[key] || standaloneFolders[item.path];
+
+    if (preloaded) {
+      navigationStack.push({ title: item.display_name, path: item.path, report: preloaded });
+      activeCategory = "ALL";
+      selectedItemId = preloaded.items?.[0]?.id || null;
+      renderAll();
+      return;
+    }
+
+    if (isStandalone) {
+      toast("离线导出包中未包含此深层文件夹", "error");
+      return;
+    }
+
+    progressBanner.classList.remove("hidden");
+    progressText.textContent = `正在展开文件夹「${item.display_name}」...`;
+    progressFill.style.width = "55%";
+
+    try {
+      const resp = await fetch("/api/folder/open", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: item.path, extract_icons: rootReport?.scan_mode === "windows_desktop" }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "无法打开文件夹");
+
+      if (rootReport) {
+        rootReport.folder_reports = rootReport.folder_reports || {};
+        rootReport.folder_reports[key] = data.report;
+      }
+      navigationStack.push({ title: item.display_name, path: item.path, report: data.report });
+      activeCategory = "ALL";
+      selectedItemId = data.report.items?.[0]?.id || null;
+      renderAll();
+    } catch (err) {
+      toast(`打开文件夹失败: ${err.message}`, "error");
+    } finally {
+      progressBanner.classList.add("hidden");
+    }
+  }
+
+  function renderDesktopView() {
+    const report = getActiveReport();
+    if (!report) return;
+    const insideFolder = navigationStack.length > 1;
+    folderNav.classList.toggle("hidden", !insideFolder);
+
+    if (insideFolder) {
+      const rootIcon = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>`;
+      const dirIcon = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`;
+      folderBreadcrumbs.innerHTML = navigationStack
+        .map((node, idx) => {
+          const prefix = idx === 0 ? rootIcon : dirIcon;
+          const sep = idx > 0 ? '<span class="crumb-sep">/</span>' : "";
+          return `${sep}<button class="crumb-btn" data-idx="${idx}" type="button">${prefix}${escHtml(node.title)}</button>`;
+        })
+        .join("");
+
+      folderBreadcrumbs.querySelectorAll(".crumb-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          navigationStack = navigationStack.slice(0, Number(btn.dataset.idx) + 1);
+          activeCategory = "ALL";
+          selectedItemId = null;
+          renderAll();
+        });
+      });
+      folderNavHint.textContent = `共 ${report.total_items} 项（已全部预识别）`;
+    }
+
+    const wp = rootReport?.wallpaper_data_uri;
+    desktopStage.style.backgroundImage = wp && useRealWallpaper && !insideFolder ? `url("${wp}")` : "";
+
+    const { items, classifications } = report;
+    desktopEmpty.classList.toggle("hidden", items.length > 0);
+    desktopGrid.innerHTML = "";
+    desktopGrid.classList.toggle("windows-desktop-grid", !insideFolder);
+    desktopGrid.classList.toggle("folder-explorer-grid", insideFolder);
+    desktopGrid.classList.toggle("hide-badges", !chkShowBadges.checked);
+    desktopGrid.style.setProperty("--rows-per-col", String(Math.max(7, Math.min(12, report.rows_per_col || 9))));
+
+    const planOpMap = new Map((currentPlan?.operations || []).map((o) => [o.item_id, o]));
+
+    for (const item of items) {
+      const cls = classifications[item.id] || {};
+      if (!itemMatchesFilter(item, cls)) continue;
+
+      const catColor = getCategoryColor(cls.category);
+      const dimmed = activeCategory !== "ALL" && cls.category !== activeCategory;
+      const tile = document.createElement("div");
+      tile.className = `desktop-icon-tile${item.id === selectedItemId ? " selected" : ""}${dimmed ? " dimmed" : ""}`;
+
+      if (!insideFolder && item.position && !searchQuery && item.position.from_windows_layout) {
+        tile.style.gridColumn = String(item.position.col + 1);
+        tile.style.gridRow = String(item.position.row + 1);
+      }
+
+      const planOp = !insideFolder ? planOpMap.get(item.id) : null;
+      const planBadge = planOp
+        ? `<span class="plan-pill-corner">${ACTION_BADGES[planOp.selected ? planOp.action : "keep"] || ""}</span>`
+        : "";
+
+      const shortType = shortenTypeLabel(cls.content_type, item.kind);
+      tile.title = item.is_dir
+        ? `${item.display_name}\n类型: ${cls.content_type || "文件夹"}\n提示: 双击直接展开已识别内容`
+        : `${item.display_name}\n类型: ${cls.content_type || "-"}\n建议分类: ${cls.category || "-"}`;
+
+      tile.innerHTML = `
+        ${planBadge}
+        ${item.is_dir ? '<span class="folder-open-hint">双击打开</span>' : ""}
+        <div class="tile-icon-wrap">${renderIconHtml(item)}</div>
+        <div class="tile-name">${escHtml(item.display_name)}</div>
+        <div class="win-micro-badge">
+          <span class="win-micro-dot" style="background:${catColor}"></span>
+          <span>${escHtml(shortType)}</span>
+        </div>
+      `;
+
+      tile.addEventListener("click", () => selectItem(item.id));
+      if (item.is_dir) {
+        tile.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          openFolder(item);
+        });
+      }
+      desktopGrid.appendChild(tile);
+    }
+  }
+
+  function computeLiveSummary(ops) {
+    return {
+      moves: ops.filter((o) => o.selected && (o.action === "move" || o.action === "move_folder")).length,
+      splits: ops.filter((o) => o.selected && o.action === "split_folder").length,
+      quarantines: ops.filter((o) => o.selected && o.action === "quarantine").length,
+      keeps: ops.filter((o) => !o.selected || o.action === "keep").length,
+      conflicts: ops.filter((o) => o.selected && o.conflict_resolved).length,
+    };
+  }
+
+  function renderPlanView() {
+    if (latestTx) {
+      conservationBanner.classList.remove("hidden");
+      const cr = latestTx.conservation_report || {};
+      const committedCount = cr.committed ?? (latestTx.entries || []).filter((e) => e.status === "committed").length;
+      const isRolledBack = latestTx.status === "rolled_back";
+      const canRb = !isStandalone && !isRolledBack && (committedCount > 0 || (latestTx.empty_dirs_moved || []).length > 0 || Boolean(latestTx.guide_md_path));
+      conservationBanner.classList.toggle("warn", isRolledBack || latestTx.status === "running");
+      if (isRolledBack) {
+        conservationInfo.textContent = `已完成一键还原 (${latestTx.tx_id})：${latestTx.rollback_note || "所有文件已原样恢复至桌面"}`;
+        btnQuickRollback.classList.add("hidden");
+      } else if (latestTx.status === "running") {
+        conservationInfo.textContent = `检测到未完成的整理事务 (${latestTx.tx_id})：已移动 ${committedCount} 项，可点击「一键还原」恢复原状`;
+        btnQuickRollback.classList.toggle("hidden", !canRb);
+      } else {
+        const mdHint = latestTx.guide_md_path ? " · 已生成桌面整理说明.md" : "";
+        conservationInfo.textContent = latestTx.conservation_ok
+          ? `账目守恒校验通过 (${latestTx.tx_id})：整理前 ${cr.total_before} 项 = 移动 ${cr.committed} + 保留 ${cr.kept} + 跳过 ${cr.skipped}，0 丢失，0 删除${mdHint}`
+          : `事务状态: ${latestTx.status}（可还原 ${committedCount} 项）`;
+        btnQuickRollback.classList.toggle("hidden", !canRb);
+      }
+    } else {
+      conservationBanner.classList.add("hidden");
+    }
+
+    if (!currentPlan) {
+      planEmpty.classList.remove("hidden");
+      planTableWrap.classList.add("hidden");
+      planTabBadge.classList.add("hidden");
+      btnExecutePlan.disabled = true;
+      return;
+    }
+
+    planEmpty.classList.add("hidden");
+    planTableWrap.classList.remove("hidden");
+    if (!planArchiveRoot.value.trim()) {
+      planArchiveRoot.value = currentPlan.archive_root;
+    }
+
+    const ops = currentPlan.operations || [];
+    const counts = computeLiveSummary(ops);
+    const activeCount = counts.moves + counts.splits + counts.quarantines;
+
+    document.getElementById("kpiMoves").textContent = String(counts.moves);
+    document.getElementById("kpiSplits").textContent = String(counts.splits);
+    document.getElementById("kpiQuarantines").textContent = String(counts.quarantines);
+    document.getElementById("kpiKeeps").textContent = String(counts.keeps);
+    document.getElementById("kpiConflicts").textContent = String(counts.conflicts);
+
+    planTabBadge.textContent = String(activeCount);
+    planTabBadge.classList.toggle("hidden", activeCount === 0);
+    btnExecutePlan.disabled = isStandalone || activeCount === 0;
+
+    planTbody.innerHTML = "";
+    for (const op of ops) {
+      const tr = document.createElement("tr");
+      const riskDot = op.locked ? "dot-muted" : op.risk_level === "review" ? "dot-warn" : "dot-safe";
+      const riskText = op.locked ? "已锁定" : op.risk_level === "review" ? "待确认" : "安全";
+      const riskCls = `risk-badge risk-${op.risk_level}`;
+
+      const actionChoices = op.is_dir
+        ? ["keep", "move_folder", "split_folder"]
+        : ["keep", "move", "quarantine"];
+
+      const actionSelectHtml = op.locked
+        ? `<span class="muted">保留原位</span>`
+        : `<select class="op-action-sel" data-id="${op.item_id}">
+            ${actionChoices.map((a) => `<option value="${a}" ${op.action === a ? "selected" : ""}>${ACTION_LABELS[a]}</option>`).join("")}
+          </select>`;
+
+      const catSelectHtml = op.locked || op.action === "keep"
+        ? `<span class="muted">${escHtml(op.category)}</span>`
+        : `<select class="op-cat-sel" data-id="${op.item_id}">
+            ${CATEGORY_OPTIONS.map((c) => `<option value="${c}" ${op.category === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>`;
+
+      let childPreviewHtml = "";
+      if (op.action === "split_folder" && op.child_ops?.length) {
+        childPreviewHtml = `
+          <details class="split-children-details">
+            <summary>查看内部 ${op.child_ops.length} 项拆分去向</summary>
+            <ul>
+              ${op.child_ops.map((c) => `<li><strong>${escHtml(c.display_name)}</strong> [${escHtml(c.category)}] → <code>${escHtml(c.dst_path)}</code></li>`).join("")}
+            </ul>
+          </details>`;
+      }
+
+      tr.innerHTML = `
+        <td><input type="checkbox" class="op-chk" data-op="${op.op_id}" ${op.selected ? "checked" : ""} ${op.locked ? "disabled" : ""} /></td>
+        <td><strong>${escHtml(op.display_name)}</strong><div class="muted">${escHtml(op.content_type)}</div></td>
+        <td><span class="${riskCls}" title="${escHtml(op.reason)}"><span class="status-dot ${riskDot}"></span>${riskText}</span></td>
+        <td>${actionSelectHtml}</td>
+        <td>${catSelectHtml}</td>
+        <td>
+          <div class="dst-preview">${op.selected && op.dst_path ? escHtml(op.dst_path) : "保留在当前桌面"}
+            ${op.conflict_resolved ? '<span class="conflict-tag">重名已避让</span>' : ""}
+          </div>
+          <div class="muted">${escHtml(op.reason)}</div>
+          ${childPreviewHtml}
+        </td>
+      `;
+
+      planTbody.appendChild(tr);
+    }
+
+    planTbody.querySelectorAll(".op-chk").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        const op = currentPlan.operations.find((o) => o.op_id === chk.dataset.op);
+        if (op) {
+          op.selected = chk.checked;
+          if (op.selected && op.action === "keep") {
+            op.action = op.is_dir ? "move_folder" : "move";
+            actionOverrides[op.item_id] = op.action;
+            rebuildPlan();
+            return;
+          }
+          renderPlanView();
+          renderDesktopView();
+        }
+      });
+    });
+
+    planTbody.querySelectorAll(".op-action-sel").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        actionOverrides[sel.dataset.id] = sel.value;
+        rebuildPlan();
+      });
+    });
+
+    planTbody.querySelectorAll(".op-cat-sel").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        categoryOverrides[sel.dataset.id] = sel.value;
+        rebuildPlan();
+      });
+    });
+  }
+
+  function renderZonesView() {
+    const report = getActiveReport();
+    if (!report) return;
+    const { items, classifications, categories, organization_advice } = report;
+    const itemMap = new Map(items.map((it) => [it.id, it]));
+    zonesAdviceInline.textContent = (organization_advice || [])[0] || "";
+    zonesGrid.innerHTML = "";
+
+    for (const catSummary of categories) {
+      if (activeCategory !== "ALL" && catSummary.category !== activeCategory) continue;
+      const matchedItems = catSummary.item_ids
+        .map((id) => itemMap.get(id))
+        .filter((it) => it && itemMatchesFilter(it, classifications[it.id]));
+      if (matchedItems.length === 0 && searchQuery) continue;
+
+      const box = document.createElement("div");
+      box.className = "zone-box";
+      box.innerHTML = `
+        <div class="zone-head">
+          <div class="zone-title-wrap">
+            <span class="zone-swatch" style="background:${catSummary.color}"></span>
+            <span class="zone-title">${escHtml(catSummary.category)}</span>
+          </div>
+          <span class="zone-count">${matchedItems.length} 项</span>
+        </div>
+        <div class="zone-items"></div>
+      `;
+
+      const listEl = box.querySelector(".zone-items");
+      for (const item of matchedItems) {
+        const cls = classifications[item.id] || {};
+        const row = document.createElement("div");
+        row.className = `zone-item-row${item.id === selectedItemId ? " selected" : ""}`;
+        row.innerHTML = `
+          <div class="zone-item-icon">${renderIconHtml(item)}</div>
+          <div class="zone-item-meta">
+            <div class="zone-item-name">${escHtml(item.display_name)}</div>
+            <div class="zone-item-sub">${escHtml(cls.content_type || "-")}</div>
+          </div>
+        `;
+        row.addEventListener("click", () => selectItem(item.id));
+        if (item.is_dir) row.addEventListener("dblclick", () => openFolder(item));
+        listEl.appendChild(row);
+      }
+      zonesGrid.appendChild(box);
+    }
+  }
+
+  function renderHistoryAndTableView() {
+    const activeTxCount = transactions.filter(
+      (t) => t.status !== "rolled_back" && ((t.entries || []).some((e) => e.status === "committed") || (t.empty_dirs_moved || []).length > 0)
+    ).length;
+    if (txTabBadge) {
+      txTabBadge.textContent = String(activeTxCount || transactions.length);
+      txTabBadge.classList.toggle("hidden", transactions.length === 0);
+    }
+
+    if (transactions.length === 0) {
+      txList.innerHTML = `<div class="muted">暂无整理执行记录。执行安全整理后，每笔操作都会生成事务日志用于一键还原。</div>`;
+    } else {
+      txList.innerHTML = "";
+      for (const tx of transactions) {
+        const cr = tx.conservation_report || {};
+        const committedCount = cr.committed ?? (tx.entries || []).filter((e) => e.status === "committed").length;
+        const keptCount = cr.kept ?? (tx.entries || []).filter((e) => e.status === "kept").length;
+        const canRollback =
+          !isStandalone &&
+          tx.status !== "rolled_back" &&
+          (committedCount > 0 || (tx.empty_dirs_moved || []).length > 0 || Boolean(tx.guide_md_path));
+        const statusDot =
+          tx.status === "rolled_back"
+            ? "dot-muted"
+            : tx.status === "running"
+            ? "dot-warn"
+            : tx.conservation_ok
+            ? "dot-safe"
+            : "dot-warn";
+        const statusText =
+          tx.status === "rolled_back"
+            ? "已还原"
+            : tx.status === "running"
+            ? "中断/可还原"
+            : tx.conservation_ok
+            ? "守恒通过"
+            : tx.status;
+        const row = document.createElement("div");
+        row.className = "tx-row";
+        row.innerHTML = `
+          <div class="tx-meta">
+            <span class="tx-title-line"><span class="status-dot ${statusDot}"></span>${escHtml(tx.tx_id)} · ${escHtml(statusText)}</span>
+            <span class="tx-sub">${escHtml(tx.created_at)} · 已移动 ${committedCount} 项 / 保留 ${keptCount} 项 · 目录: ${escHtml(tx.archive_root)}</span>
+          </div>
+          <div>
+            ${canRollback ? `<button class="btn btn-warning btn-tx-rb" data-tx="${tx.tx_id}" type="button">一键还原</button>` : `<span class="muted">${escHtml(tx.rollback_note || tx.status)}</span>`}
+          </div>
+        `;
+        txList.appendChild(row);
+      }
+      txList.querySelectorAll(".btn-tx-rb").forEach((btn) => {
+        btn.addEventListener("click", () => runRollback(btn.dataset.tx));
+      });
+    }
+
+    const report = getActiveReport();
+    if (!report) return;
+    const { items, classifications } = report;
+    inventoryTbody.innerHTML = "";
+    let shown = 0;
+
+    for (const item of items) {
+      const cls = classifications[item.id] || {};
+      if (activeCategory !== "ALL" && cls.category !== activeCategory) continue;
+      if (!itemMatchesFilter(item, cls)) continue;
+      shown++;
+
+      const tr = document.createElement("tr");
+      if (item.id === selectedItemId) tr.className = "selected";
+      const catColor = getCategoryColor(cls.category);
+      tr.innerHTML = `
+        <td><strong>${escHtml(item.display_name)}</strong></td>
+        <td>${escHtml(cls.content_type || "-")}</td>
+        <td><span class="cat-badge" style="background:${catColor}">${escHtml(cls.category || "-")}</span></td>
+        <td>${escHtml(cls.summary || cls.reason || "-")}</td>
+      `;
+      tr.addEventListener("click", () => selectItem(item.id));
+      if (item.is_dir) tr.addEventListener("dblclick", () => openFolder(item));
+      inventoryTbody.appendChild(tr);
+    }
+    tableCountHint.textContent = `显示 ${shown} / ${items.length} 项`;
+  }
+
+  function renderCategoryFilters() {
+    const report = getActiveReport();
+    if (!report) return;
+    const { categories, total_items } = report;
+    categoryFilters.innerHTML = "";
+
+    const allBtn = document.createElement("button");
+    allBtn.className = `cat-chip${activeCategory === "ALL" ? " active" : ""}`;
+    allBtn.textContent = `全部 (${total_items})`;
+    allBtn.addEventListener("click", () => {
+      activeCategory = "ALL";
+      renderAll();
+    });
+    categoryFilters.appendChild(allBtn);
+
+    for (const cat of categories) {
+      const btn = document.createElement("button");
+      btn.className = `cat-chip${activeCategory === cat.category ? " active" : ""}`;
+      btn.innerHTML = `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${cat.color};margin-right:4px"></span>${escHtml(cat.category)} (${cat.count})`;
+      btn.addEventListener("click", () => {
+        activeCategory = activeCategory === cat.category ? "ALL" : cat.category;
+        renderAll();
+      });
+      categoryFilters.appendChild(btn);
+    }
+  }
+
+  function renderInspectorDrawer() {
+    const report = getActiveReport();
+    if (!report || !selectedItemId) {
+      drawerEmpty.classList.remove("hidden");
+      drawerContent.classList.add("hidden");
+      return;
+    }
+    const item = report.items.find((it) => it.id === selectedItemId);
+    if (!item) {
+      drawerEmpty.classList.remove("hidden");
+      drawerContent.classList.add("hidden");
+      return;
+    }
+
+    const cls = report.classifications[item.id] || {};
+    const ins = item.inspection || {};
+    const catColor = getCategoryColor(cls.category);
+
+    drawerEmpty.classList.add("hidden");
+    drawerContent.classList.remove("hidden");
+
+    document.getElementById("drawerIcon").innerHTML = renderIconHtml(item);
+    document.getElementById("drawerTitle").textContent = item.display_name;
+    document.getElementById("drawerSubname").textContent = item.is_dir ? "文件夹" : item.name;
+
+    document.getElementById("dContentType").textContent = cls.content_type || "-";
+    const catBadge = document.getElementById("dCategoryBadge");
+    catBadge.textContent = cls.category || "-";
+    catBadge.style.background = catColor;
+    document.getElementById("dZone").textContent = cls.suggested_zone || "-";
+    document.getElementById("dConclusion").textContent = cls.summary || cls.reason || "已完成识别。";
+
+    // Optional plan action control in drawer when at desktop root with an active plan
+    const planRow = document.getElementById("dPlanActionRow");
+    const planSel = document.getElementById("dPlanActionSelect");
+    const planOp = navigationStack.length <= 1 ? (currentPlan?.operations || []).find((o) => o.item_id === item.id) : null;
+    if (planOp && !planOp.locked && !isStandalone) {
+      planRow.classList.remove("hidden");
+      const choices = planOp.is_dir ? ["keep", "move_folder", "split_folder"] : ["keep", "move", "quarantine"];
+      planSel.innerHTML = choices
+        .map((a) => `<option value="${a}" ${planOp.action === a ? "selected" : ""}>${ACTION_LABELS[a]}</option>`)
+        .join("");
+      planSel.onchange = () => {
+        actionOverrides[item.id] = planSel.value;
+        rebuildPlan();
+      };
+    } else {
+      planRow.classList.add("hidden");
+    }
+
+    const folderActionBox = document.getElementById("dFolderAction");
+    const btnOpenFolder = document.getElementById("btnOpenFolder");
+    if (item.is_dir) {
+      folderActionBox.classList.remove("hidden");
+      btnOpenFolder.onclick = () => openFolder(item);
+    } else {
+      folderActionBox.classList.add("hidden");
+      btnOpenFolder.onclick = null;
+    }
+
+    document.getElementById("dRawDetails").open = false;
+    document.getElementById("dPath").textContent = item.path;
+    const excerptEl = document.getElementById("dExcerpt");
+    if (ins.text_excerpt) {
+      excerptEl.classList.remove("hidden");
+      excerptEl.textContent = ins.text_excerpt;
+    } else {
+      excerptEl.classList.add("hidden");
+    }
+  }
+
+  function selectItem(itemId) {
+    selectedItemId = itemId;
+    renderAll();
+  }
+
+  function renderAll() {
+    const report = getActiveReport();
+    if (!report) return;
+
+    const isLlm = report.engine_mode === "llm_agent";
+    statEngine.textContent = isLlm ? `引擎: ${report.llm_provider}` : "引擎: 本地解析";
+    statCount.textContent = `项目: ${report.total_items}`;
+    taskbarScanInfo.textContent = `${report.generated_at} · ${(report.scanned_paths || []).join(", ")}`;
+    btnBuildPlan.disabled = isStandalone || !rootReport;
+
+    if (report.fallback_reason && navigationStack.length <= 1) {
+      fallbackBanner.classList.remove("hidden");
+      fallbackBanner.textContent = report.fallback_reason;
+    } else {
+      fallbackBanner.classList.add("hidden");
+    }
+
+    renderCategoryFilters();
+    renderDesktopView();
+    renderPlanView();
+    renderZonesView();
+    renderHistoryAndTableView();
+    renderInspectorDrawer();
+  }
+
+  async function refreshStatus() {
+    if (isStandalone) {
+      btnScan.disabled = true;
+      btnBuildPlan.disabled = true;
+      btnConfig.disabled = true;
+      btnExportHtml.disabled = true;
+      scanModeSelect.disabled = true;
+      engineStatusPill.textContent = "离线只读快照";
+      return;
+    }
+    try {
+      const resp = await fetch("/api/status");
+      const data = await resp.json();
+      if (data.default_archive_root && !planArchiveRoot.value) {
+        defaultArchiveRoot = data.default_archive_root;
+        planArchiveRoot.value = defaultArchiveRoot;
+      }
+      const llm = data.llm || {};
+      engineStatusPill.textContent = llm.has_api_key
+        ? `已接入 ${llm.active_provider} (${llm.active_model})`
+        : "配置大模型 API";
+
+      document.getElementById("cfgProvider").value = llm.configured_provider || "auto";
+      document.getElementById("cfgQwenBase").value = llm.qwen_base_url || "https://dashscope.aliyuncs.com/compatible-mode/v1";
+      document.getElementById("cfgQwenModel").value = llm.qwen_model || "qwen-plus";
+      document.getElementById("cfgOpenaiBase").value = llm.openai_base_url || "";
+      document.getElementById("cfgOpenaiModel").value = llm.openai_model || "gpt-4o-mini";
+      document.getElementById("cfgDeepseekModel").value = llm.deepseek_model || "deepseek-chat";
+      document.getElementById("cfgGeminiModel").value = llm.gemini_model || "gemini-2.5-flash";
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function loadTransactions() {
+    if (isStandalone) return;
+    try {
+      const resp = await fetch("/api/transactions");
+      if (resp.ok) {
+        const data = await resp.json();
+        transactions = data.transactions || [];
+        if (transactions.length > 0) {
+          const activeTx = transactions.find((t) => t.status !== "rolled_back");
+          latestTx = activeTx || transactions[0];
+        }
+        renderPlanView();
+        renderHistoryAndTableView();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function loadLatestReport() {
+    if (isStandalone && window.__STANDALONE_REPORT__) {
+      rootReport = window.__STANDALONE_REPORT__;
+      navigationStack = [{ title: "桌面", path: "desktop", report: rootReport }];
+      selectedItemId = rootReport.items?.[0]?.id || null;
+      renderAll();
+      return;
+    }
+
+    try {
+      const resp = await fetch("/api/result/latest");
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.report) {
+          rootReport = data.report;
+          navigationStack = [{ title: "桌面", path: "desktop", report: rootReport }];
+          selectedItemId = rootReport.items?.[0]?.id || null;
+          setWorkflowStep(2);
+          renderAll();
+        }
+      }
+      const pResp = await fetch("/api/plan/latest");
+      if (pResp.ok) {
+        const pData = await pResp.json();
+        if (pData && pData.plan) {
+          currentPlan = pData.plan;
+          planArchiveRoot.value = currentPlan.archive_root;
+          renderAll();
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    loadTransactions();
+  }
+
+  async function startScan() {
+    if (isStandalone) return;
+    const mode = scanModeSelect.value;
+    const customPath = customPathInput.value.trim();
+    if (mode === "custom_dir" && !customPath) {
+      toast("请输入要扫描的目录路径", "error");
+      return;
+    }
+
+    btnScan.disabled = true;
+    setWorkflowStep(1);
+    progressBanner.classList.remove("hidden");
+    progressText.textContent = "正在全面扫描桌面与文件夹内部...";
+    progressFill.style.width = "8%";
+
+    try {
+      const resp = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, custom_path: customPath, extract_icons: mode === "windows_desktop" }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "扫描请求失败");
+
+      while (true) {
+        const jResp = await fetch(`/api/jobs/${encodeURIComponent(data.job_id)}`);
+        const job = await jResp.json();
+        progressText.textContent = job.message || "Agent 分析中...";
+        progressFill.style.width = `${job.progress || 0}%`;
+
+        if (job.status === "completed") {
+          rootReport = job.report;
+          currentPlan = null;
+          actionOverrides = {};
+          categoryOverrides = {};
+          navigationStack = [{ title: mode === "windows_desktop" ? "桌面" : "模拟桌面", path: "desktop", report: rootReport }];
+          activeCategory = "ALL";
+          selectedItemId = rootReport.items?.[0]?.id || null;
+          useRealWallpaper = true;
+          planArchiveRoot.value = "";
+          await refreshStatus();
+          await loadTransactions();
+          setWorkflowStep(2);
+          renderAll();
+          toast(`识别完成：共 ${rootReport.total_items} 项（已预识别所有文件夹内部）`, "success");
+          setTimeout(() => progressBanner.classList.add("hidden"), 400);
+          break;
+        }
+        if (job.status === "failed") {
+          progressBanner.classList.add("hidden");
+          throw new Error(job.error || "扫描失败");
+        }
+        await new Promise((r) => setTimeout(r, 320));
+      }
+    } catch (err) {
+      progressBanner.classList.add("hidden");
+      toast(`扫描失败: ${err.message}`, "error");
+    } finally {
+      btnScan.disabled = false;
+    }
+  }
+
+  async function rebuildPlan(switchToPlanTab = false) {
+    if (isStandalone || !rootReport) return;
+    try {
+      const resp = await fetch("/api/plan/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          archive_root: planArchiveRoot.value.trim() || undefined,
+          action_overrides: actionOverrides,
+          category_overrides: categoryOverrides,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "生成方案失败");
+
+      currentPlan = data.plan;
+      planArchiveRoot.value = currentPlan.archive_root;
+      setWorkflowStep(2);
+      renderAll();
+      if (switchToPlanTab) {
+        switchTab("plan");
+        toast("已生成 Dry-Run 安全整理方案（尚未改动任何文件）", "success");
+      }
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  }
+
+  function openConfirmDialog() {
+    if (!currentPlan) return;
+    const counts = computeLiveSummary(currentPlan.operations || []);
+    const totalActive = counts.moves + counts.splits + counts.quarantines;
+    if (totalActive === 0) {
+      toast("当前没有勾选需要整理的条目", "error");
+      return;
+    }
+    confirmSummary.innerHTML = `
+      <div>目标归档根目录：<code>${escHtml(planArchiveRoot.value.trim() || currentPlan.archive_root)}</code></div>
+      <div style="margin-top:6px">
+        本次将执行：<strong>安全移动 ${counts.moves} 项</strong> · <strong>拆分混合文件夹 ${counts.splits} 个</strong> ·
+        <strong>移入待确认区 ${counts.quarantines} 项</strong> · <strong>保留不动 ${counts.keeps} 项</strong> ·
+        <strong style="color:#34d399">永久删除 0 项</strong>
+      </div>
+    `;
+    confirmModal.classList.remove("hidden");
+  }
+
+  async function executeCurrentPlan() {
+    if (!currentPlan) return;
+    const selectedIds = (currentPlan.operations || []).filter((o) => o.selected && !o.locked).map((o) => o.op_id);
+    btnConfirmExecute.disabled = true;
+    confirmModal.classList.add("hidden");
+
+    try {
+      const resp = await fetch("/api/plan/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plan_id: currentPlan.plan_id,
+          selected_op_ids: selectedIds,
+          confirmed: true,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "执行失败");
+
+      latestTx = data.transaction;
+      setWorkflowStep(3);
+      await loadTransactions();
+      renderAll();
+      if (latestTx.conservation_ok) {
+        toast("安全整理执行成功，账目守恒校验通过！", "success");
+      } else {
+        toast("守恒校验异常，已自动回滚！", "error");
+      }
+    } catch (err) {
+      toast(`执行失败: ${err.message}`, "error");
+    } finally {
+      btnConfirmExecute.disabled = false;
+    }
+  }
+
+  async function runRollback(txId) {
+    if (!txId || isStandalone) return;
+    btnQuickRollback.disabled = true;
+    document.querySelectorAll(".btn-tx-rb").forEach((b) => (b.disabled = true));
+    toast(`正在还原事务 ${txId}，请稍候...`, "info");
+    try {
+      const resp = await fetch("/api/transactions/rollback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tx_id: txId }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "还原失败");
+      latestTx = data.transaction;
+      await loadTransactions();
+      renderAll();
+      toast(latestTx.rollback_note || `已一键还原事务 ${txId}`, latestTx.status === "rolled_back" ? "success" : "error");
+    } catch (err) {
+      toast(`还原失败: ${err.message}`, "error");
+    } finally {
+      btnQuickRollback.disabled = false;
+      document.querySelectorAll(".btn-tx-rb").forEach((b) => (b.disabled = false));
+    }
+  }
+
+  // Events
+  scanModeSelect.addEventListener("change", () => {
+    customPathGroup.classList.toggle("hidden", scanModeSelect.value !== "custom_dir");
+  });
+
+  btnScan.addEventListener("click", startScan);
+  btnBuildPlan.addEventListener("click", () => rebuildPlan(true));
+  btnRefreshPlan.addEventListener("click", () => rebuildPlan(false));
+  btnExecutePlan.addEventListener("click", openConfirmDialog);
+  btnConfirmExecute.addEventListener("click", executeCurrentPlan);
+  btnQuickRollback.addEventListener("click", () => latestTx && runRollback(latestTx.tx_id));
+  btnRefreshTx.addEventListener("click", loadTransactions);
+
+  [btnCloseConfirm, btnCancelConfirm].forEach((el) =>
+    el.addEventListener("click", () => confirmModal.classList.add("hidden"))
+  );
+
+  chkSelectAllOps.addEventListener("change", () => {
+    if (!currentPlan) return;
+    for (const op of currentPlan.operations) {
+      if (!op.locked) op.selected = chkSelectAllOps.checked;
+    }
+    renderPlanView();
+    renderDesktopView();
+  });
+
+  btnFolderBack.addEventListener("click", () => {
+    if (navigationStack.length > 1) {
+      navigationStack.pop();
+      activeCategory = "ALL";
+      selectedItemId = null;
+      renderAll();
+    }
+  });
+
+  btnExportHtml.addEventListener("click", () => {
+    if (isStandalone) return;
+    if (!rootReport) {
+      toast("请先执行一次识别扫描，再导出独立 HTML", "error");
+      return;
+    }
+    window.location.href = "/api/export-html";
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.view));
+  });
+
+  searchInput.addEventListener("input", () => {
+    searchQuery = searchInput.value.trim().toLowerCase();
+    renderAll();
+  });
+
+  chkShowBadges.addEventListener("change", renderDesktopView);
+
+  btnToggleTheme.addEventListener("click", () => {
+    if (rootReport?.wallpaper_data_uri && useRealWallpaper) {
+      useRealWallpaper = false;
+    } else {
+      document.body.classList.remove(THEMES[themeIndex]);
+      themeIndex = (themeIndex + 1) % THEMES.length;
+      document.body.classList.add(THEMES[themeIndex]);
+      if (themeIndex === 0 && rootReport?.wallpaper_data_uri) {
+        useRealWallpaper = true;
+      }
+    }
+    renderDesktopView();
+  });
+
+  btnConfig.addEventListener("click", () => {
+    configMsg.textContent = "";
+    configModal.classList.remove("hidden");
+  });
+  [btnCloseConfig, btnCancelConfig].forEach((el) =>
+    el.addEventListener("click", () => configModal.classList.add("hidden"))
+  );
+
+  configForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      LLM_PROVIDER: document.getElementById("cfgProvider").value,
+      DASHSCOPE_API_KEY: document.getElementById("cfgQwenKey").value || "__KEEP__",
+      QWEN_BASE_URL: document.getElementById("cfgQwenBase").value || "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      QWEN_MODEL: document.getElementById("cfgQwenModel").value || "qwen-plus",
+      OPENAI_API_KEY: document.getElementById("cfgOpenaiKey").value || "__KEEP__",
+      OPENAI_BASE_URL: document.getElementById("cfgOpenaiBase").value,
+      OPENAI_MODEL: document.getElementById("cfgOpenaiModel").value || "gpt-4o-mini",
+      DEEPSEEK_API_KEY: document.getElementById("cfgDeepseekKey").value || "__KEEP__",
+      DEEPSEEK_MODEL: document.getElementById("cfgDeepseekModel").value || "deepseek-chat",
+      GEMINI_API_KEY: document.getElementById("cfgGeminiKey").value || "__KEEP__",
+      GEMINI_MODEL: document.getElementById("cfgGeminiModel").value || "gemini-2.5-flash",
+    };
+
+    const resp = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      configMsg.textContent = "已保存至 .env，下次扫描生效";
+      await refreshStatus();
+      setTimeout(() => configModal.classList.add("hidden"), 600);
+    } else {
+      configMsg.textContent = "保存失败";
+    }
+  });
+
+  refreshStatus();
+  loadLatestReport();
+})();
+
+</script>
+</body>
+</html>

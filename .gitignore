@@ -1,0 +1,28 @@
+# Secrets & local environment config (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Personal desktop scan cache, transaction WAL logs, and exported desktop HTML snapshots
+.cache/
+transactions/
+*.html
+!desktop_agent/web/index.html
+!docs/index.html
+
+# Python & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# OS & editor artifacts
+.vscode/
+.idea/
+*.log
+Thumbs.db
+Desktop.ini
+desktop.ini

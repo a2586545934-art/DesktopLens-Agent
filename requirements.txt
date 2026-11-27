@@ -1,0 +1,10 @@
+openai>=1.50.0
+google-genai>=1.0.0
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+pillow>=10.0.0
+openpyxl>=3.1.0
+xlrd>=2.0.0
+lxml>=5.0.0
+# Optional enhanced document parsers (built-in pure-Python parsers already work out of the box)
+pypdf>=4.0.0
